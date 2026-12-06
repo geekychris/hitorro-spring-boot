@@ -71,6 +71,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
                 + "com.hitorro.spring.autoconfigure.transformer.TransformerAutoConfiguration,"
                 + "com.hitorro.spring.boot.autoconfigure.ai.AIServiceAutoConfiguration,"
                 + "com.hitorro.spring.autoconfigure.logging.StructuredLoggingConfiguration",
+        // the golden file pins the H2 db health entry: keep the datasource on in-memory H2 even
+        // when SPRING_DATASOURCE_* env vars (CI) point at another database
+        "spring.datasource.url=jdbc:h2:mem:golden",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.datasource.driver-class-name=org.h2.Driver",
         "hitorro.jvs.rest.enabled=true",
         "management.endpoints.web.exposure.include=health,info,metrics",
         "management.endpoint.health.show-details=always",
