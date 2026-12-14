@@ -89,7 +89,8 @@ final class ObjectAccess {
         VersionableObject parent = o.getParentVersion();
         return new ObjectDto(o.getGuid(), typeName(o), title, o.getNote(), o.getVersionLabel(), o.getCanonicalGuid(),
                 parent == null ? null : parent.getGuid(), o.getNextVersion() == null, o.getRealm(), o.getCreator(),
-                instant(o.getCreationDate()), instant(o.getModifiedDate()));
+                instant(o.getCreationDate()), instant(o.getModifiedDate()), o.getLockOwner(),
+                o.getOwner() == null ? null : o.getOwner().getName(), o.getAcl() == null ? null : o.getAcl().getName());
     }
 
     private static Instant instant(Date d) {

@@ -45,6 +45,17 @@ public final class ApiFixture {
             DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
     };
 
+    /** The phase 2 entities (ACLs, labels, audit) are mapped but are not DMS types, so the type manager does not get them. */
+    public static final Class<?>[] SESSION_ENTITIES = withSupport();
+
+    private static Class<?>[] withSupport() {
+        Class<?>[] extra = {com.hitorro.base.objects.Acl.class, com.hitorro.base.objects.AclEntry.class,
+                com.hitorro.base.objects.VersionLabel.class, com.hitorro.base.objects.AuditEvent.class};
+        Class<?>[] all = java.util.Arrays.copyOf(ENTITIES, ENTITIES.length + extra.length);
+        System.arraycopy(extra, 0, all, ENTITIES.length, extra.length);
+        return all;
+    }
+
     public SessionFactory sessionFactory;
     public final DmsSessions sessions = new DmsSessions(ApiTestSessions::open);
     public String aliceToken;
@@ -64,8 +75,8 @@ public final class ApiFixture {
             tm.addTypeIfAbsent(c);
         }
         sessionFactory = url == null
-                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), ENTITIES)
-                : ApiTestSessions.openJdbc(url, user, password, ENTITIES);
+                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), SESSION_ENTITIES)
+                : ApiTestSessions.openJdbc(url, user, password, SESSION_ENTITIES);
         // a running application has its DMS services started: the triggers then assign guids and canonical guids
         BaseDMSService.s_initialized = true;
         DMSSession s = ApiTestSessions.open();
