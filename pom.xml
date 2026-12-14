@@ -7,7 +7,7 @@
 
     <groupId>com.hitorro</groupId>
     <artifactId>hitorro-spring-boot-parent</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
     <packaging>pom</packaging>
 
     <name>Hitorro Spring Boot Integration</name>
@@ -27,8 +27,11 @@
         <!-- Hitorro version -->
         <hitorro.version>4.0.0</hitorro.version>
         <!-- basedms 3.1.0+ is the Hibernate 7 port, which Spring Boot 4 requires -->
-        <hitorro-basedms.version>4.0.0</hitorro-basedms.version>
+        <hitorro-basedms.version>4.1.0</hitorro-basedms.version>
         
+        <!-- springdoc 3.1.x targets Spring Boot 4.1 -->
+        <springdoc.version>3.1.1</springdoc.version>
+
         <!-- Maven plugin versions -->
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
@@ -37,6 +40,7 @@
 
     <modules>
         <module>hitorro-spring-boot-autoconfigure</module>
+        <module>hitorro-dms-api</module>
         <module>hitorro-spring-boot-starter</module>
     </modules>
 
@@ -453,6 +457,11 @@
                 <version>${hitorro.version}</version>
             </dependency>
 
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
             <!-- Internal modules -->
             <dependency>
                 <groupId>com.hitorro</groupId>

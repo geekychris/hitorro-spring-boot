@@ -1,0 +1,309 @@
+openapi: 3.1.0
+info:
+  title: Hitorro DMS API
+  description: "Objects, versions and contents of the Hitorro DMS. Authenticate with\
+    \ an OIDC access token or an hdms_ API token as a bearer token. An object that\
+    \ does not exist and one the caller may not see are both answered with 404."
+  version: v1
+servers:
+- url: http://localhost
+  description: Generated server url
+security:
+- bearer: []
+paths:
+  /api/v1/objects:
+    get:
+      tags:
+      - objects
+      summary: List objects
+      description: "Newest versions only; ordered by creation. q is a case-insensitive\
+        \ substring of the title, name or note."
+      operationId: list
+      parameters:
+      - name: type
+        in: query
+        description: "document, folder or container"
+        required: false
+        schema:
+          type: string
+      - name: container
+        in: query
+        description: "guid of a container: only what is in it"
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: text to find
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        description: 0 based
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        description: at most 200
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageDtoObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - objects
+      summary: Create an object
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateObjectRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/versions:
+    get:
+      tags:
+      - versions
+      summary: List the versions of an object
+      description: "Every version the caller can see, oldest first, including branches."
+      operationId: list_1
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - versions
+      summary: Make a new version
+      description: major and minor extend the newest version (409 when the object
+        is not at its head); branch starts a side line from this version.
+      operationId: create_1
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVersionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/contents:
+    get:
+      tags:
+      - contents
+      summary: List the files of an object
+      operationId: list_2
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - contents
+      summary: Upload a file
+      description: multipart/form-data with the file in the part named file; the part
+        is streamed into the store. A file of the same name replaces the earlier one.
+      operationId: upload
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ContentDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}:
+    get:
+      tags:
+      - objects
+      summary: Get an object
+      operationId: get
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "404":
+          description: "Unknown, or not visible to the caller"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    delete:
+      tags:
+      - objects
+      summary: Delete an object
+      operationId: delete
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: "Visible, but not deletable"
+        "404":
+          description: Not Found
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+    patch:
+      tags:
+      - objects
+      summary: Change an object
+      description: Fields that are left out are not changed.
+      operationId: patch
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchObjectRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "403":
+          description: "Visible, but not writable"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/contents/{id}:
+    get:
+      tags:
+      - contents
+      summary: Download a file
+      description: "Supports a single byte range (Range: bytes=0-99): 206, or 416\
+        \ when it is outside the file."
+      operationId: download
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      description: OIDC JWT or hdms_ API token
+      scheme: bearer
