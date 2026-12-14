@@ -131,25 +131,53 @@ public class VersionsController {
         return ObjectAccess.toDto(ObjectAccess.find(session, guid));
     }
 
-    @PostMapping("/checkin")
-    @Operation(summary = "Check in", description = "Makes one new version (major or minor) or keeps the same one, moves CURRENT and releases the lock.")
+    @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Check in (no new content)", description = "Makes one new version (major or minor) or keeps the same one, moves CURRENT and releases the lock.")
     public ResponseEntity<ObjectDto> checkin(@PathVariable String guid, @RequestBody Dtos.CheckinRequest body, HttpServletRequest request)
             throws SystemVersionException {
         if (body == null || body.kind() == null) {
             throw new BadRequestException("kind is required: major, minor or same");
         }
+        return doCheckin(guid, body.kind(), Boolean.TRUE.equals(body.keepLock()), null, request);
+    }
+
+    @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Check in with new content", description = "multipart/form-data: the part kind (major, minor or same), "
+            + "optionally keepLock (true/false) and the new file in the part named file. The file is stored on the version the "
+            + "check-in makes (a file of the same name is replaced); exactly one version is created for major and minor.")
+    public ResponseEntity<ObjectDto> checkinWithContent(@PathVariable String guid, HttpServletRequest request)
+            throws SystemVersionException, java.io.IOException, jakarta.servlet.ServletException {
+        String kind = request.getParameter("kind");
+        if (kind == null || kind.isBlank()) {
+            throw new BadRequestException("kind is required: major, minor or same");
+        }
+        boolean keepLock = Boolean.parseBoolean(request.getParameter("keepLock"));
+        jakarta.servlet.http.Part part = request.getPart("file");
+        return doCheckin(guid, kind, keepLock, part, request);
+    }
+
+    private ResponseEntity<ObjectDto> doCheckin(String guid, String kindName, boolean keepLock, jakarta.servlet.http.Part part,
+                                                HttpServletRequest request) throws SystemVersionException {
         CheckoutService.Kind kind;
         try {
-            kind = CheckoutService.Kind.valueOf(body.kind().toUpperCase(java.util.Locale.ROOT));
+            kind = CheckoutService.Kind.valueOf(kindName.toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("kind must be major, minor or same");
         }
+        String name = part == null ? null : ContentsController.fileName(part);
+        com.hitorro.base.objects.ContentType type = part == null ? null : ContentsController.contentType(part.getContentType(), name);
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
         VersionableObject made;
         try {
-            made = CheckoutService.checkin(session, o, null, kind, Boolean.TRUE.equals(body.keepLock()));
+            CheckoutService.ContentWriter writer = part == null ? null : target -> {
+                try (java.io.InputStream in = part.getInputStream()) {
+                    return target.setContent(name, type, in, (com.hitorro.base.objects.Store) null);
+                }
+            };
+            made = CheckoutService.checkinWith(session, o, writer, kind, keepLock);
         } catch (IllegalStateException e) {
+            session.rollback();
             throw new ConflictException(e.getMessage());
         }
         session.commit();

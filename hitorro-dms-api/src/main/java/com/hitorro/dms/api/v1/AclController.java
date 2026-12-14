@@ -30,7 +30,9 @@ import com.hitorro.basedms.security.AclService;
 import com.hitorro.basedms.session.DMSSession;
 import com.hitorro.dms.api.v1.ApiExceptions.BadRequestException;
 import com.hitorro.dms.api.v1.ApiExceptions.NotFoundException;
+import com.hitorro.dms.api.v1.ApiExceptions.ConflictException;
 import com.hitorro.dms.api.v1.Dtos.AclDto;
+import com.hitorro.dms.api.v1.Dtos.CreateAclRequest;
 import com.hitorro.dms.api.v1.Dtos.AclEntryDto;
 import com.hitorro.dms.api.v1.Dtos.ObjectDto;
 import com.hitorro.dms.api.v1.Dtos.SetAclRequest;
@@ -39,12 +41,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -65,6 +70,43 @@ public class AclController {
             out.add(toDto(a));
         }
         return out;
+    }
+
+    @PostMapping("/acls")
+    @Operation(summary = "Create an ACL", description = "Entries name accessor user, role, owner or world and a level; only administrators "
+            + "create templates (403 otherwise). 409 when the name is taken.")
+    public ResponseEntity<AclDto> create(@RequestBody CreateAclRequest body, HttpServletRequest request) {
+        if (body == null || body.name() == null || body.name().isBlank()) {
+            throw new BadRequestException("name is required");
+        }
+        DMSSession session = DmsSessionFilter.session(request);
+        List<AclService.EntrySpec> specs = new ArrayList<>();
+        try {
+            for (AclEntryDto e : body.entries() == null ? List.<AclEntryDto>of() : body.entries()) {
+                if (e == null || e.accessor() == null || e.level() == null) {
+                    throw new BadRequestException("every entry needs an accessor and a level");
+                }
+                EnumSet<ExtendedPermit> permits = EnumSet.noneOf(ExtendedPermit.class);
+                for (String p : e.permits() == null ? List.<String>of() : e.permits()) {
+                    permits.add(ExtendedPermit.valueOf(p.toUpperCase(Locale.ROOT)));
+                }
+                specs.add(new AclService.EntrySpec(AclEntry.AccessorType.of(e.accessor()), e.name(),
+                        AclLevel.valueOf(e.level().toUpperCase(Locale.ROOT)), permits));
+            }
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("unknown accessor, level or permit");
+        }
+        if (AclService.find(session, body.name()) != null) {
+            throw new ConflictException("an ACL called " + body.name() + " exists");
+        }
+        Acl acl;
+        try {
+            acl = AclService.create(session, body.name(), body.description(), Boolean.TRUE.equals(body.template()), specs);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
+        }
+        session.commit();
+        return ResponseEntity.created(URI.create("/api/v1/acls/" + acl.getId())).body(toDto(acl));
     }
 
     @GetMapping("/objects/{guid}/acl")

@@ -138,4 +138,105 @@ class DmsApiPhase2Test {
         mvc.perform(get("/api/v1/objects/" + g).header("Authorization", bearer(fixture.aliceToken)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.aclName").exists());
     }
+
+    private String auth(String t) {
+        return bearer(t);
+    }
+
+    private String readOnlyDocument(String title) throws Exception {
+        String g = document(title);
+        String acl = "ro-" + java.util.UUID.randomUUID();
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + acl + "\",\"template\":true,\"entries\":[{\"accessor\":\"world\",\"level\":\"READ\"}]}"))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/v1/objects/" + g + "/acl").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"acl\":\"" + acl + "\"}")).andExpect(status().isOk());
+        return g;
+    }
+
+    @Test
+    void creatingAclsNeedsAdminForTemplatesAndRejectsBadInput() throws Exception {
+        String name = "t-" + java.util.UUID.randomUUID();
+        String body = "{\"name\":\"" + name + "\",\"description\":\"d\",\"template\":true,"
+                + "\"entries\":[{\"accessor\":\"role\",\"name\":\"editor\",\"level\":\"WRITE\",\"permits\":[\"CHANGE_PERMISSION\"]}]}";
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.aliceToken)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value(name))
+                .andExpect(jsonPath("$.entries[0].level").value("WRITE")).andExpect(jsonPath("$.entries[0].permits[0]").value("CHANGE_PERMISSION"));
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/acls").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(jsonPath("$[?(@.name=='" + name + "')]").isNotEmpty());
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"bad-" + name + "\",\"entries\":[{\"accessor\":\"world\",\"level\":\"GOD\"}]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/acls").header("Authorization", auth(fixture.adminToken)).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/acls").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void settingAnAclIs404BelowBrowseAnd403WithoutTheChangePermissionPermit() throws Exception {
+        String g = readOnlyDocument("acl-denied");
+        String sysDefault = "{\"acl\":\"sys.default\"}";
+        mvc.perform(put("/api/v1/objects/" + g + "/acl").header("Authorization", auth(fixture.aliceToken)).contentType(MediaType.APPLICATION_JSON)
+                .content(sysDefault)).andExpect(status().isForbidden());
+        // bob is in another realm: the object does not exist for him
+        mvc.perform(put("/api/v1/objects/" + g + "/acl").header("Authorization", auth(fixture.bobToken)).contentType(MediaType.APPLICATION_JSON)
+                .content(sysDefault)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/objects/" + g + "/acl").header("Authorization", auth(fixture.bobToken))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/objects/" + g + "/acl").header("Authorization", auth(fixture.aliceToken))).andExpect(status().isOk());
+    }
+
+    @Test
+    void withoutVersionLevelLabelsAndCheckoutAreForbiddenAndHiddenFromOtherRealms() throws Exception {
+        String g = readOnlyDocument("read-only");
+        mvc.perform(put("/api/v1/objects/" + g + "/labels/approved").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/objects/" + g + "/versions/checkout").header("Authorization", auth(fixture.aliceToken))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/objects/" + g + "/labels/approved").header("Authorization", auth(fixture.bobToken)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/objects/" + g + "/versions/checkout").header("Authorization", auth(fixture.bobToken))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void multipartCheckinMakesOneVersionHoldingTheNewFile() throws Exception {
+        String g = document("multipart");
+        mvc.perform(post("/api/v1/objects/" + g + "/versions/checkout").header("Authorization", auth(fixture.aliceToken))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+        MvcResult r = mvc.perform(multipart("/api/v1/objects/" + g + "/versions/checkin")
+                .part(new org.springframework.mock.web.MockPart("file", "new.txt", "version two".getBytes()))
+                .param("kind", "minor").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.versionLabel").value("1.1"))
+                .andExpect(jsonPath("$.lockOwner").doesNotExist()).andReturn();
+        String made = json(r).get("guid").asString();
+        mvc.perform(get("/api/v1/objects/" + g + "/versions").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(jsonPath("$.length()").value(2));
+        MvcResult contents = mvc.perform(get("/api/v1/objects/" + made + "/contents").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].fileName").value("new.txt")).andReturn();
+        mvc.perform(get(json(contents).get(0).get("href").asString()).header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(status().isOk()).andExpect(content().string("version two"));
+        mvc.perform(get("/api/v1/objects/" + g + "/contents").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(jsonPath("$.length()").value(0));
+        // bad kind, and a check-in by somebody who does not hold the lock
+        mvc.perform(multipart("/api/v1/objects/" + made + "/versions/checkin").param("kind", "huge")
+                .header("Authorization", auth(fixture.aliceToken))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aNonOwnerCannotCheckIn() throws Exception {
+        String g = document("not-yours");
+        mvc.perform(post("/api/v1/objects/" + g + "/versions/checkout").header("Authorization", auth(fixture.aliceToken))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+        mvc.perform(multipart("/api/v1/objects/" + g + "/versions/checkin")
+                .part(new org.springframework.mock.web.MockPart("file", "x.txt", "x".getBytes()))
+                .param("kind", "minor").header("Authorization", auth(fixture.adminToken)))
+                .andExpect(status().isLocked());
+        mvc.perform(get("/api/v1/objects/" + g + "/versions").header("Authorization", auth(fixture.aliceToken)))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
 }

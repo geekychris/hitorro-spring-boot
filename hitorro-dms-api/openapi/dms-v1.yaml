@@ -282,10 +282,10 @@ paths:
     post:
       tags:
       - versions
-      summary: Check in
+      summary: Check in (no new content)
       description: "Makes one new version (major or minor) or keeps the same one,\
         \ moves CURRENT and releases the lock."
-      operationId: checkin
+      operationId: checkinWithContent
       parameters:
       - name: guid
         in: path
@@ -402,6 +402,50 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ContentDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/acls:
+    get:
+      tags:
+      - acls
+      summary: List the ACL templates
+      operationId: templates
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AclDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - acls
+      summary: Create an ACL
+      description: "Entries name accessor user, role, owner or world and a level;\
+        \ only administrators create templates (403 otherwise). 409 when the name\
+        \ is taken."
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAclRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AclDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
@@ -564,25 +608,6 @@ paths:
       responses:
         "200":
           description: OK
-        "401":
-          description: "No credentials, or a token that is invalid, expired or revoked"
-        "403":
-          description: "A valid identity that has no DMS account, or may not do this"
-  /api/v1/acls:
-    get:
-      tags:
-      - acls
-      summary: List the ACL templates
-      operationId: templates
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/AclDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
