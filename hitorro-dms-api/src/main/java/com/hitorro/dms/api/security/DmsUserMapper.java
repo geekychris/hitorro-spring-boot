@@ -26,8 +26,8 @@ import com.hitorro.basedms.security.DMSPrincipal;
 import com.hitorro.basedms.session.DMSSession;
 import com.hitorro.util.core.string.StringUtil;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -73,8 +73,7 @@ public class DmsUserMapper {
 
     /** The one user the constraint finds; none when it finds none or more than one. */
     private static User firstUser(DMSSession s, String constraint, String value) {
-        List<Object> found = new ArrayList<>();
-        s.getObjects(User.class, constraint, found, value);
-        return found.size() == 1 ? (User) found.get(0) : null;
+        List<User> found = s.findAll(User.class, constraint, Map.of("a", value));
+        return found.size() == 1 ? found.get(0) : null;
     }
 }
