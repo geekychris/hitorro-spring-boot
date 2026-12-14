@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @EnableWebMvc
 @EnableWebSecurity
 @Import({DmsApiSecurityConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class,
+        com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         ApiExceptionHandler.class})
 public class ApiTestConfiguration {
     /** the "identity provider": bearer string -> claims */

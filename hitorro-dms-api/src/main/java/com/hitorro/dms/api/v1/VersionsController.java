@@ -23,6 +23,7 @@ package com.hitorro.dms.api.v1;
 
 import com.hitorro.base.objects.VersionableObject;
 import com.hitorro.basedms.SystemVersionException;
+import com.hitorro.basedms.security.CheckoutService;
 import com.hitorro.basedms.session.DMSSession;
 import com.hitorro.dms.api.v1.ApiExceptions.BadRequestException;
 import com.hitorro.dms.api.v1.ApiExceptions.ConflictException;
@@ -62,7 +63,7 @@ public class VersionsController {
         VersionableObject any = ObjectAccess.find(session, guid);
         VersionableObject root = any.getCanonical() != null ? any.getCanonical() : any;
         Map<String, VersionableObject> seen = new LinkedHashMap<>();
-        collect(root, seen);
+        collectTree(session, root, seen);
         List<ObjectDto> out = new ArrayList<>();
         for (VersionableObject v : seen.values()) {
             if (session.canRead(v)) {
@@ -89,7 +90,7 @@ public class VersionsController {
             created = switch (body.kind().toLowerCase(java.util.Locale.ROOT)) {
                 case "major" -> o.createMajorVersion();
                 case "minor" -> o.createMinorVersion();
-                case "branch" -> o.createBranchVersion();
+                case "branch" -> o.createBranchVersion(session, false);
                 default -> throw new BadRequestException("kind must be major, minor or branch");
             };
         } catch (SystemVersionException e) {
@@ -106,5 +107,100 @@ public class VersionsController {
         }
         collect(v.getNextVersion(), seen);
         collect(v.getBranchVersion(), seen);
+    }
+
+    /** Every version of the tree, all branches included (the first branch pointer names only one). */
+    private static void collectTree(DMSSession session, VersionableObject root, Map<String, VersionableObject> seen) {
+        root.visitVersionTree(session, v -> {
+            seen.putIfAbsent(v.getGuid(), v);
+            return true;
+        });
+    }
+
+    @PostMapping("/checkout")
+    @Operation(summary = "Check out", description = "Locks the current version for the caller (423 when somebody else holds it).")
+    public ObjectDto checkout(@PathVariable String guid, @RequestBody(required = false) Dtos.CheckoutRequest body, HttpServletRequest request) {
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject o = ObjectAccess.find(session, guid);
+        try {
+            CheckoutService.checkout(session, o, body == null ? null : body.machine());
+        } catch (IllegalStateException e) {
+            throw new ConflictException(e.getMessage());
+        }
+        session.commit();
+        return ObjectAccess.toDto(ObjectAccess.find(session, guid));
+    }
+
+    @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Check in (no new content)", description = "Makes one new version (major or minor) or keeps the same one, moves CURRENT and releases the lock.")
+    public ResponseEntity<ObjectDto> checkin(@PathVariable String guid, @RequestBody Dtos.CheckinRequest body, HttpServletRequest request)
+            throws SystemVersionException {
+        if (body == null || body.kind() == null) {
+            throw new BadRequestException("kind is required: major, minor or same");
+        }
+        return doCheckin(guid, body.kind(), Boolean.TRUE.equals(body.keepLock()), null, request);
+    }
+
+    @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Check in with new content", description = "multipart/form-data: the part kind (major, minor or same), "
+            + "optionally keepLock (true/false) and the new file in the part named file. The file is stored on the version the "
+            + "check-in makes (a file of the same name is replaced); exactly one version is created for major and minor.")
+    public ResponseEntity<ObjectDto> checkinWithContent(@PathVariable String guid, HttpServletRequest request)
+            throws SystemVersionException, java.io.IOException, jakarta.servlet.ServletException {
+        String kind = request.getParameter("kind");
+        if (kind == null || kind.isBlank()) {
+            throw new BadRequestException("kind is required: major, minor or same");
+        }
+        boolean keepLock = Boolean.parseBoolean(request.getParameter("keepLock"));
+        jakarta.servlet.http.Part part = request.getPart("file");
+        return doCheckin(guid, kind, keepLock, part, request);
+    }
+
+    private ResponseEntity<ObjectDto> doCheckin(String guid, String kindName, boolean keepLock, jakarta.servlet.http.Part part,
+                                                HttpServletRequest request) throws SystemVersionException {
+        CheckoutService.Kind kind;
+        try {
+            kind = CheckoutService.Kind.valueOf(kindName.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("kind must be major, minor or same");
+        }
+        String name = part == null ? null : ContentsController.fileName(part);
+        com.hitorro.base.objects.ContentType type = part == null ? null : ContentsController.contentType(part.getContentType(), name);
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject o = ObjectAccess.find(session, guid);
+        VersionableObject made;
+        try {
+            CheckoutService.ContentWriter writer = part == null ? null : target -> {
+                try (java.io.InputStream in = part.getInputStream()) {
+                    return target.setContent(name, type, in, (com.hitorro.base.objects.Store) null);
+                }
+            };
+            made = CheckoutService.checkinWith(session, o, writer, kind, keepLock);
+        } catch (IllegalStateException e) {
+            session.rollback();
+            throw new ConflictException(e.getMessage());
+        }
+        session.commit();
+        return ResponseEntity.ok(ObjectAccess.toDto(made));
+    }
+
+    @PostMapping("/cancel-checkout")
+    @Operation(summary = "Cancel a check-out", description = "Releases the lock without making a version; only the lock owner can.")
+    public ObjectDto cancelCheckout(@PathVariable String guid, HttpServletRequest request) {
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject o = ObjectAccess.find(session, guid);
+        CheckoutService.cancelCheckout(session, o);
+        session.commit();
+        return ObjectAccess.toDto(ObjectAccess.find(session, guid));
+    }
+
+    @PostMapping("/break-lock")
+    @Operation(summary = "Break a check-out (administrators)")
+    public ObjectDto breakLock(@PathVariable String guid, HttpServletRequest request) {
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject o = ObjectAccess.find(session, guid);
+        CheckoutService.breakLock(session, o);
+        session.commit();
+        return ObjectAccess.toDto(ObjectAccess.find(session, guid));
     }
 }

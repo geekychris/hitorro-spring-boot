@@ -224,7 +224,7 @@ public class ContentsController {
     }
 
     /** The file name from the part, with any path the client sent removed. */
-    private static String fileName(Part part) {
+    static String fileName(Part part) {
         String n = part.getSubmittedFileName();
         if (n == null || n.isBlank()) {
             throw new BadRequestException("the file part needs a file name");
@@ -237,7 +237,7 @@ public class ContentsController {
         return n;
     }
 
-    private static ContentType contentType(String declared, String name) {
+    static ContentType contentType(String declared, String name) {
         ContentTypeCache cache = ContentTypeCache.getCache();
         ContentType t = null;
         if (declared != null && !declared.isBlank()) {

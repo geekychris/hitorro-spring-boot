@@ -48,6 +48,7 @@ import org.springframework.context.annotation.Import;
 @ConditionalOnProperty(prefix = "hitorro.dms.api", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(DmsApiProperties.class)
 @Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class,
+        com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         ApiExceptionHandler.class})
 public class DmsApiAutoConfiguration {
 

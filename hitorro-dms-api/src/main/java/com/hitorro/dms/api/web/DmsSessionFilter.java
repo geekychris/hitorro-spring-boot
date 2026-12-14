@@ -73,6 +73,7 @@ public class DmsSessionFilter extends OncePerRequestFilter {
         try {
             session.setSecurityModel(DMSRealmSecurityModel.me);
             session.setPrincipal(d.dmsPrincipal());
+            session.setClientIp(request.getRemoteAddr());
             request.setAttribute(SessionAttribute, session);
             chain.doFilter(request, response);
         } finally {
