@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Dec 14 04:03:38 UTC 2026
+plexus-interpolation-1.13.jar>central=
+plexus-interpolation-1.13.jar>maven-central=
+plexus-interpolation-1.13.pom>central=
