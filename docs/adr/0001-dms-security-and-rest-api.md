@@ -104,6 +104,21 @@ A denied object looks like a missing one (null or 404), so existence does not le
 - `DMSQueryIterator` now buffers the guids of a query up front, so very large iterations hold their guid list in memory.
 - 4.1.0 of basedms must be released to the Maven repository before the spring-boot module can build in CI.
 
+## Known limits and release checklist
+
+- **Release order.** Release `hitorro-basedms` 4.1.0 to hitorro-maven first. `hitorro-spring-boot` 4.1.0 depends on it
+  and cannot build in CI until it exists. Released versions are never overwritten.
+- **Back up first.** The password migration is one-way. Rolling back to 4.0.0 leaves migrated users unable to log in
+  until their passwords are reset. Restore the backup to roll back the data.
+- **Legacy hash format (to confirm before release).** Users who have only a legacy `passwordHash` (no plaintext) can
+  log in only if that hash is lowercase SHA-256 hex. Check one real production value; if it differs, those users need a
+  password reset.
+- **Single issuer.** `User.oidcSubject` is not scoped to an issuer, so two identity providers issuing the same `sub`
+  would collide. Phase 1 supports one issuer. Multi-IdP support needs an `(issuer, subject)` pair.
+- **Token rights.** An API token carries all rights of its owner; there are no scopes in phase 1.
+- **Test matrix.** The PostgreSQL and MySQL Testcontainers classes skip when Docker is absent. They must be run on a
+  Docker host (CI or the operator session) before merge; a skip is not a pass. The REST API tests run on H2 only.
+
 ## Out of scope (later)
 
 Per-object ACLs, labels, check-out, folders as a tree and renditions in the API.
