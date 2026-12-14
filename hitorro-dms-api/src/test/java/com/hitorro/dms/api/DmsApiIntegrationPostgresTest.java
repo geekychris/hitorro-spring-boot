@@ -21,15 +21,12 @@
  */
 package com.hitorro.dms.api;
 
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
-/** The same end-to-end API tests on PostgreSQL; skipped where Docker is not available. */
-@Testcontainers(disabledWithoutDocker = true)
+/** The same end-to-end API tests on PostgreSQL; on TEST_DATABASE_URL or a container; skipped with neither. */
 class DmsApiIntegrationPostgresTest extends DmsApiIntegrationTest {
-    @Container
-    static final PostgreSQLContainer DB = new PostgreSQLContainer("postgres:16-alpine");
+    @RegisterExtension
+    static final PostgresTestDatabase DB = new PostgresTestDatabase();
 
     @Override
     protected void openDatabase() throws Exception {
