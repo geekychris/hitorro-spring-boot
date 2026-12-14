@@ -117,7 +117,18 @@ A denied object looks like a missing one (null or 404), so existence does not le
   would collide. Phase 1 supports one issuer. Multi-IdP support needs an `(issuer, subject)` pair.
 - **Token rights.** An API token carries all rights of its owner; there are no scopes in phase 1.
 - **Test matrix.** The PostgreSQL and MySQL Testcontainers classes skip when Docker is absent. They must be run on a
-  Docker host (CI or the operator session) before merge; a skip is not a pass. The REST API tests run on H2 only.
+  Docker host (CI or the operator session) before merge; a skip is not a pass. `DmsApiIntegrationPostgresTest` repeats the REST end-to-end tests on PostgreSQL (also skipped without Docker); the rest of the REST tests run on H2.
+
+- **Automatic migration is the default.** It is a deliberate choice for phase 1 (plaintext must not linger); operators
+  who want to control the timing set `hitorro.dms.migrate-passwords=false`, back up, then run `MigratePasswordsCommand`.
+  A person should confirm this default at merge.
+
+## Release notes (4.1.0)
+
+- **Breaking behaviour:** `User.getPassword()` now always returns `null` and `User.setPassword(String)` hashes the value
+  into `passwordHash`. Code that read or compared the plaintext must use `BaseUserAuthMethod`/`PasswordHasher`.
+- User serialization is version 3 (no plaintext); v3 streams are readable only by 4.1.0+, v1/v2 still load.
+- `DMSSession` gains `setPrincipal/getPrincipal/getSecurityService`; with security off nothing changes.
 
 ## Out of scope (later)
 

@@ -54,11 +54,18 @@ public final class ApiFixture {
     public String expiredToken;
 
     public void open(Path storeDir) throws Exception {
+        open(storeDir, null, null, null);
+    }
+
+    /** a null url means an in-memory H2 database */
+    public void open(Path storeDir, String url, String user, String password) throws Exception {
         com.hitorro.util.typesystem.TypeManager tm = com.hitorro.util.typesystem.TypeManager.getTypeManager();
         for (Class<?> c : ENTITIES) {
             tm.addTypeIfAbsent(c);
         }
-        sessionFactory = ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), ENTITIES);
+        sessionFactory = url == null
+                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), ENTITIES)
+                : ApiTestSessions.openJdbc(url, user, password, ENTITIES);
         // a running application has its DMS services started: the triggers then assign guids and canonical guids
         BaseDMSService.s_initialized = true;
         DMSSession s = ApiTestSessions.open();

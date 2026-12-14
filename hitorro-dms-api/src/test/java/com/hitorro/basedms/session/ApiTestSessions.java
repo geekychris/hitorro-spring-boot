@@ -39,10 +39,15 @@ public final class ApiTestSessions {
     }
 
     public static SessionFactory openH2(String name, Class<?>... entities) {
+        return openJdbc("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1", "sa", "", entities);
+    }
+
+    /** any JDBC database (the Testcontainers PostgreSQL variant of the API tests) as the DMS default factory */
+    public static SessionFactory openJdbc(String url, String user, String password, Class<?>... entities) {
         Configuration cfg = new Configuration(new BootstrapServiceRegistryBuilder().applyIntegrator(new HTIntegrator()).build());
-        cfg.setProperty("hibernate.connection.url", "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1");
-        cfg.setProperty("hibernate.connection.username", "sa");
-        cfg.setProperty("hibernate.connection.password", "");
+        cfg.setProperty("hibernate.connection.url", url);
+        cfg.setProperty("hibernate.connection.username", user);
+        cfg.setProperty("hibernate.connection.password", password);
         cfg.setProperty("hibernate.hbm2ddl.auto", "create-only");
         cfg.setProperty("hibernate.hbm2ddl.halt_on_error", "true");
         for (Class<?> c : entities) {

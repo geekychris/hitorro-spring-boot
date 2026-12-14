@@ -26,7 +26,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.http.MediaType;
@@ -58,16 +57,21 @@ class DmsApiIntegrationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FileText = "0123456789abcdefghijklmnopqrstuvwxyz";
 
-    @TempDir
-    static Path storeDir;
-    private static final ApiFixture fixture = new ApiFixture();
+    Path storeDir;
+    protected final ApiFixture fixture = new ApiFixture();
     @Autowired
     WebApplicationContext context;
     private MockMvc mvc;
 
-    @BeforeAll
-    static void database() throws Exception {
+    /** the database the API runs on; the PostgreSQL variant overrides it */
+    protected void openDatabase() throws Exception {
         fixture.open(storeDir);
+    }
+
+    @BeforeAll
+    void database() throws Exception {
+        storeDir = java.nio.file.Files.createTempDirectory("dms-api-store");
+        openDatabase();
     }
 
     @org.junit.jupiter.api.BeforeEach
@@ -76,7 +80,7 @@ class DmsApiIntegrationTest {
     }
 
     @AfterAll
-    static void close() {
+    void close() {
         fixture.close();
     }
 
