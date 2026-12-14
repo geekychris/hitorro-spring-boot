@@ -45,16 +45,9 @@ public final class ApiFixture {
             DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
     };
 
-    /** The phase 2 entities (ACLs, labels, audit) are mapped but are not DMS types, so the type manager does not get them. */
-    public static final Class<?>[] SESSION_ENTITIES = withSupport();
-
-    private static Class<?>[] withSupport() {
-        Class<?>[] extra = {com.hitorro.base.objects.Acl.class, com.hitorro.base.objects.AclEntry.class,
-                com.hitorro.base.objects.VersionLabel.class, com.hitorro.base.objects.AuditEvent.class};
-        Class<?>[] all = java.util.Arrays.copyOf(ENTITIES, ENTITIES.length + extra.length);
-        System.arraycopy(extra, 0, all, ENTITIES.length, extra.length);
-        return all;
-    }
+    /** What Hibernate maps: the typed entities and the plain support tables (ACLs, audit, formats, policies). */
+    public static final Class<?>[] PERSISTED = java.util.stream.Stream.concat(java.util.Arrays.stream(ENTITIES),
+            java.util.Arrays.stream(com.hitorro.basedms.db.SupportEntities.ALL)).toArray(Class<?>[]::new);
 
     public SessionFactory sessionFactory;
     public final DmsSessions sessions = new DmsSessions(ApiTestSessions::open);
@@ -75,8 +68,8 @@ public final class ApiFixture {
             tm.addTypeIfAbsent(c);
         }
         sessionFactory = url == null
-                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), SESSION_ENTITIES)
-                : ApiTestSessions.openJdbc(url, user, password, SESSION_ENTITIES);
+                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), PERSISTED)
+                : ApiTestSessions.openJdbc(url, user, password, PERSISTED);
         // a running application has its DMS services started: the triggers then assign guids and canonical guids
         BaseDMSService.s_initialized = true;
         resetStoreCache();

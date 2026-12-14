@@ -24,6 +24,9 @@ package com.hitorro.dms.api;
 import com.hitorro.dms.api.security.DmsSessions;
 import com.hitorro.dms.api.v1.ApiExceptionHandler;
 import com.hitorro.dms.api.v1.ContentsController;
+import com.hitorro.dms.api.v1.FilingController;
+import com.hitorro.dms.api.v1.FoldersController;
+import com.hitorro.dms.api.v1.RenditionsController;
 import com.hitorro.dms.api.v1.ObjectsController;
 import com.hitorro.dms.api.v1.VersionsController;
 import org.springframework.context.annotation.Bean;
@@ -44,8 +47,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Configuration
 @EnableWebMvc
 @EnableWebSecurity
-@Import({DmsApiSecurityConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, com.hitorro.dms.api.v1.AclController.class,
-        com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
+@Import({DmsApiSecurityConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class,
+        com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         ApiExceptionHandler.class})
 public class ApiTestConfiguration {
     /** the "identity provider": bearer string -> claims */
