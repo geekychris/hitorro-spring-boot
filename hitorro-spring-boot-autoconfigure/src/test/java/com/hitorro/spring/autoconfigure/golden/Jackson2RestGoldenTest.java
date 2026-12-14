@@ -390,6 +390,6 @@ class Jackson2RestGoldenTest {
     // "<parameter1>". Which one a build gets depends on how the dependency jar in its
     // Maven repository was built, so compare the messages without the name.
     private static String normalizeNpe(String s) {
-        return s == null ? null : s.replaceAll("because \\\\\"[^\\\\\"]*\\\\\" is null", "because <var> is null");
+        return s == null ? null : s.replaceAll("because \\\\+\"[^\"\\\\]*\\\\+\" is null", "because <var> is null");
     }
 }
