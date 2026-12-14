@@ -397,3 +397,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Acknowledgments
 
 Built on top of the Hitorro framework by Chris Collins.
+
+## Testing: PostgreSQL
+
+`hitorro-dms-api`'s `DmsApiIntegrationPostgresTest` uses `TEST_DATABASE_URL` (or `DATABASE_URL_TEST`,
+`postgres://user:<password>@host:port/db`) when set: a fresh database per test class, no Docker. Without it, it
+starts a PostgreSQL Testcontainer; with neither it skips (`REQUIRE_TEST_DATABASE=1` makes that a failure).
+`cloudstack.build.yaml` declares the `postgres` capability so the sandbox and Jenkins provide the database.
