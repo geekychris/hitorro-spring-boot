@@ -14,6 +14,11 @@
 > (environment). It is off by default, logs how many rows it cleared, and **cannot be undone**: after it, a rollback
 > to 4.0.0 no longer logs those users in. Back the database up before turning it on.
 > Decided by the operator at review (2026-12-13); this replaces the earlier "irreversible, automatic" default.
+>
+> **Deviation from the ticket (needs a person's confirmation before merge):** HITORRO-74 says to null the column and
+> accepts "the `password` column is empty after the migration". With the default that holds only after the opt-in
+> erase. To meet the acceptance as written, run once with the erase on; to make it the default, flip the default in
+> `PasswordMigration`. The erase path is tested on H2, PostgreSQL and MySQL.
 
 ## Context
 
@@ -123,7 +128,6 @@ A denied object looks like a missing one (null or 404), so existence does not le
 - The API needs a `JwtDecoder` bean for OIDC (for example by setting
   `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Without one only API tokens work.
 - `DMSQueryIterator` now buffers the guids of a query up front, so very large iterations hold their guid list in memory.
-- 4.1.0 of basedms must be released to the Maven repository before the spring-boot module can build in CI.
 
 ## Known limits and release checklist
 
@@ -153,7 +157,6 @@ A denied object looks like a missing one (null or 404), so existence does not le
 
 ## Release notes (4.1.0)
 
-- **Release order:** `hitorro-basedms` 4.1.0 first, then `hitorro-spring-boot` 4.1.0 (which depends on it).
 - **Passwords are hashed at startup; the plaintext is kept by default.** The first start hashes each legacy plaintext
   password into `passwordHash` and leaves `user_t.password` as it is, so a rollback to 4.0.0 still works. Set
   `dms.security.erasePlaintextPasswords=true` (or `DMS_SECURITY_ERASE_PLAINTEXT_PASSWORDS=true`) to erase the
