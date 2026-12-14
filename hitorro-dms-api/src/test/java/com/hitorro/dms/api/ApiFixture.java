@@ -37,7 +37,7 @@ import java.util.UUID;
  * needs. Credentials are generated at run time.
  */
 public final class ApiFixture {
-    static final Class<?>[] ENTITIES = {
+    public static final Class<?>[] ENTITIES = {
             VersionableObject.class, Content.class, Container.class, Document.class, Folder.class,
             Post.class, Forum.class, Category.class, SubjectArea.class, Reference.class,
             RenditionDescriptor.class, PersistedSerializedObject.class, Client.class, ExtractedRelation.class,

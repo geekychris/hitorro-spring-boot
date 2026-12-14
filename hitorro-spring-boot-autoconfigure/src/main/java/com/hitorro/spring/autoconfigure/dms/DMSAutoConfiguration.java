@@ -40,6 +40,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Scope;
 import org.springframework.context.annotation.ScopedProxyMode;
+import org.springframework.core.env.Environment;
 
 /**
  * Auto-configuration for Hitorro DMS (Document Management System) integration.
@@ -74,7 +75,8 @@ public class DMSAutoConfiguration {
     public DMSSessionFactory dmsSessionFactory(
             HitorroProperties properties,
             @Autowired(required = false) EntityManagerFactory entityManagerFactory,
-            @Autowired(required = false) com.hitorro.spring.autoconfigure.service.ServiceContextManager serviceContextManager) {
+            @Autowired(required = false) com.hitorro.spring.autoconfigure.service.ServiceContextManager serviceContextManager,
+            Environment environment) {
         
         logger.info("Configuring Hitorro DMS integration");
         logger.info("  Session scope: {}", properties.getDms().getSessionScope());
@@ -116,6 +118,9 @@ public class DMSAutoConfiguration {
                 // Step 3: Initialize the native Hitorro DMSSessionFactory
                 // NOTE: HTIntegrator is registered via HibernateIntegratorRegistrar component
                 initializeDMSSessionFactory();
+
+                // Step 4: hash legacy plaintext passwords (reversible; erase only when opted in)
+                migratePasswords(entityManagerFactory, environment);
                 
                 logger.info("Hitorro DMS integration fully initialized");
                 logger.info("  (HTIntegrator registered via HibernatePropertiesCustomizer for OnTrigger support)");
@@ -205,6 +210,34 @@ public class DMSAutoConfiguration {
             logger.info("  - DMSSessionFactory created and registered");
         } else {
             logger.info("  - Using existing DMSSessionFactory");
+        }
+    }
+
+    /** Spring property (or the system property / env variable PasswordMigration reads) opting in to the erase. */
+    static final String ErasePlaintextPasswordsProperty = "dms.security.erasePlaintextPasswords";
+
+    /**
+     * The same startup password migration HibernateService runs: hash any legacy plaintext password into
+     * passwordHash and keep the plaintext (so a rollback to basedms 4.0.0 still works). The plaintext is erased only
+     * when dms.security.erasePlaintextPasswords=true. Runs only when the User entity is mapped; a failure is logged
+     * and does not stop the application.
+     */
+    static void migratePasswords(EntityManagerFactory entityManagerFactory, Environment environment) {
+        if (entityManagerFactory == null) {
+            return;
+        }
+        try {
+            boolean mapped = entityManagerFactory.unwrap(SessionFactory.class).getMetamodel().getEntities().stream()
+                    .anyMatch(e -> e.getJavaType() == com.hitorro.base.objects.User.class);
+            if (!mapped) {
+                return;
+            }
+            boolean erase = com.hitorro.basedms.db.PasswordMigration.eraseRequested()
+                    || (environment != null && (environment.getProperty(ErasePlaintextPasswordsProperty, Boolean.class, false)
+                    || environment.getProperty("dms.security.erase-plaintext-passwords", Boolean.class, false)));
+            com.hitorro.basedms.db.PasswordMigration.runAtStartup(erase);
+        } catch (RuntimeException e) {
+            logger.error("Password migration did not run: {}", e.getMessage());
         }
     }
 

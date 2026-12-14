@@ -1,0 +1,5 @@
+stack: maven-library
+commands:
+  # settings.xml adds the public hitorro-maven repository (raw.githubusercontent.com, no credentials), where the
+  # HiTorro modules this build depends on are published. Jenkins runs the same build through `make ci`.
+  verify: mvn -B -s settings.xml -Dmaven.repo.local="$PWD/.mvn-repo" verify

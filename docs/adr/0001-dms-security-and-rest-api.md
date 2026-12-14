@@ -4,13 +4,16 @@
 - Ticket: HITORRO-74
 - Repos: `hitorro-basedms` 4.1.0, `hitorro-spring-boot` 4.1.0 (new module `hitorro-dms-api`)
 
-> ## WARNING: back up the database before you deploy 4.1.0
+> ## Password migration: reversible by default
 >
-> Starting `hitorro-basedms` 4.1.0 runs a one-way migration. It hashes every plaintext value in `user_t.password`
-> into `user_t.passwordHash` and then **sets `password` to NULL**. The plaintext cannot be restored, and 4.0.x
-> cannot read the new hashes. **Take a full backup of the DMS database first.** A rollback to 4.0.x means restoring
-> that backup. Rows that cannot be migrated keep their plaintext and are reported in the log (see
-> `MigratePasswordsCommand`, or set `hitorro.dms.migrate-passwords=false` to run the migration yourself later).
+> Starting `hitorro-basedms` 4.1.0 hashes every plaintext value in `user_t.password` into `user_t.passwordHash`
+> (rows that have no `{scheme}` hash yet). **The plaintext column is kept**, so rolling back to 4.0.0 still logs
+> those users in. 4.1.0 itself never reads the plaintext to authenticate and never writes it.
+> Erasing the plaintext (setting `password` to NULL) is a separate, **opt-in** step: set
+> `dms.security.erasePlaintextPasswords=true` (system property) or `DMS_SECURITY_ERASE_PLAINTEXT_PASSWORDS=true`
+> (environment). It is off by default, logs how many rows it cleared, and **cannot be undone**: after it, a rollback
+> to 4.0.0 no longer logs those users in. Back the database up before turning it on.
+> Decided by the operator at review (2026-12-13); this replaces the earlier "irreversible, automatic" default.
 
 ## Context
 
@@ -36,8 +39,23 @@ Four problems, one release:
 - Login checks the hash only. A legacy unprefixed hash (lowercase SHA-256 hex, the format the old client
   protocol used) is verified once and replaced by a bcrypt hash at the first successful login.
   **Assumption:** the legacy format is SHA-256 hex; I could not find a spec for it in the repo.
-- A one-way migration (`PasswordMigration`) runs at startup after schema validation, per row in its own
-  transaction, and is idempotent.
+- `PasswordMigration` runs at every start after schema validation (`HibernateService`, and the Spring Boot
+  `DMSAutoConfiguration` when it initialises the DMS itself). It has two steps:
+  - **Hash (automatic, reversible).** For each row with a non-empty plaintext and no `{scheme}` hash, it stores a
+    bcrypt hash of the plaintext in `passwordHash` with a compare-and-set update of that one column. The plaintext
+    column is not changed. A row that already has a `{scheme}` hash is left alone. Failures leave the row as it was
+    and are retried at the next start. Idempotent. `hitorro.dms.migrate-passwords=false` switches it off.
+  - **Erase (opt-in, irreversible).** Only with `dms.security.erasePlaintextPasswords=true` (or the
+    `DMS_SECURITY_ERASE_PLAINTEXT_PASSWORDS` environment variable, or the Spring property of the same name when the
+    starter initialises the DMS). It nulls the plaintext of rows that have a `{scheme}` hash, never of a row without
+    one, and logs the count.
+- The entity maps the legacy column read-only (`insertable = false, updatable = false`), so no Hibernate insert or
+  update writes it; only the erase step's SQL changes it. Nothing reads it except the migration, which reads it only
+  to hash it.
+- Rollback behaviour while the plaintext is kept: users who existed on 4.0.0 log in on 4.0.0 with the password the
+  plaintext column holds. Users created on 4.1.0 have no plaintext and cannot log in on 4.0.0. A password changed on
+  4.1.0 changes only the hash, so after a rollback the user's **old** password works again (and on 4.1.0 the old
+  plaintext no longer works, since only the hash is checked). Turn on the erase once a rollback is no longer wanted.
 
 ### Queries
 
@@ -96,8 +114,11 @@ A denied object looks like a missing one (null or 404), so existence does not le
 
 ## Consequences
 
-- Deploying needs a database backup and a plan for users whose login was by legacy hash (see Passwords).
-- Users of the old `User.getPassword()` get null. It is deprecated and has no replacement because none is safe.
+- Deploying 4.1.0 is reversible until someone opts in to the erase. Back up before opting in, and plan for users whose
+  login was by legacy hash (see Passwords).
+- **Behaviour change for callers:** `User.getPassword()` returns null in 4.1.0, even when the legacy column still holds
+  a value. It is deprecated and has no replacement because none is safe; use `User.checkPassword`,
+  `BaseUserAuthMethod` or `PasswordHasher`.
 - The security-off path is unchanged: no filter is added, no principal is needed.
 - The API needs a `JwtDecoder` bean for OIDC (for example by setting
   `spring.security.oauth2.resourceserver.jwt.issuer-uri`). Without one only API tokens work.
@@ -106,27 +127,41 @@ A denied object looks like a missing one (null or 404), so existence does not le
 
 ## Known limits and release checklist
 
-- **Release order.** Release `hitorro-basedms` 4.1.0 to hitorro-maven first. `hitorro-spring-boot` 4.1.0 depends on it
-  and cannot build in CI until it exists. Released versions are never overwritten.
-- **Back up first.** The password migration is one-way. Rolling back to 4.0.0 leaves migrated users unable to log in
-  until their passwords are reset. Restore the backup to roll back the data.
+- **Release order.** 1) Release `hitorro-basedms` 4.1.0 to hitorro-maven. 2) Then release `hitorro-spring-boot` 4.1.0,
+  which depends on it and cannot build in CI (or the SDLC sandbox) until it exists. 3) Then update consumers. Released
+  versions are never overwritten. Deploy with the erase off; turn it on only after the release has proved itself.
+- **Rollback.** Before the erase: deploy 4.0.0 again; pre-4.1.0 users log in with their plaintext (see Passwords for
+  users created or changed on 4.1.0). Serialised `User` streams written by 4.1.0 are version 3, which 4.0.0 cannot read.
+  After the erase: restore the database backup taken before turning it on.
 - **Legacy hash format (to confirm before release).** Users who have only a legacy `passwordHash` (no plaintext) can
   log in only if that hash is lowercase SHA-256 hex. Check one real production value; if it differs, those users need a
   password reset.
 - **Single issuer.** `User.oidcSubject` is not scoped to an issuer, so two identity providers issuing the same `sub`
   would collide. Phase 1 supports one issuer. Multi-IdP support needs an `(issuer, subject)` pair.
 - **Token rights.** An API token carries all rights of its owner; there are no scopes in phase 1.
-- **Test matrix.** The PostgreSQL and MySQL Testcontainers classes skip when Docker is absent. They must be run on a
-  Docker host (CI or the operator session) before merge; a skip is not a pass. `DmsApiIntegrationPostgresTest` repeats the REST end-to-end tests on PostgreSQL (also skipped without Docker); the rest of the REST tests run on H2.
+- **Test matrix.** The PostgreSQL and MySQL Testcontainers classes skip when Docker is absent (Jenkins and the SDLC
+  sandbox have none), so they must be run on a Docker host before merge; a skip is not a pass. Run on a Mac with Docker
+  on 2026-12-13: basedms 339 tests (H2 215, PostgreSQL 62, MySQL 62), 0 failed, 12 skipped (the `@Disabled` JVS
+  converter tests, not Docker); spring-boot autoconfigure 31 and `hitorro-dms-api` 32 (including
+  `DmsApiIntegrationPostgresTest` 8/8), 0 failed, 0 skipped. With Rancher Desktop, Testcontainers needs
+  `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`, or Ryuk cannot mount the socket and every container
+  test is silently skipped.
 
-- **Automatic migration is the default.** It is a deliberate choice for phase 1 (plaintext must not linger); operators
-  who want to control the timing set `hitorro.dms.migrate-passwords=false`, back up, then run `MigratePasswordsCommand`.
-  A person should confirm this default at merge.
+- **Plaintext lingers until the erase is turned on.** That is the operator's decision (rollback safety over erasing
+  at once). Until then a database dump still holds the pre-4.1.0 plaintext passwords. `MigratePasswordsCommand` runs
+  both steps by hand (the erase only when the setting is on).
 
 ## Release notes (4.1.0)
 
-- **Breaking behaviour:** `User.getPassword()` now always returns `null` and `User.setPassword(String)` hashes the value
-  into `passwordHash`. Code that read or compared the plaintext must use `BaseUserAuthMethod`/`PasswordHasher`.
+- **Release order:** `hitorro-basedms` 4.1.0 first, then `hitorro-spring-boot` 4.1.0 (which depends on it).
+- **Passwords are hashed at startup; the plaintext is kept by default.** The first start hashes each legacy plaintext
+  password into `passwordHash` and leaves `user_t.password` as it is, so a rollback to 4.0.0 still works. Set
+  `dms.security.erasePlaintextPasswords=true` (or `DMS_SECURITY_ERASE_PLAINTEXT_PASSWORDS=true`) to erase the
+  plaintext; that step is irreversible and logs how many rows it cleared. Back up before turning it on.
+- **Breaking behaviour:** `User.getPassword()` now always returns `null` (4.0.0 returned the plaintext) and
+  `User.setPassword(String)` hashes the value into `passwordHash`. Code that read or compared the plaintext must use
+  `User.checkPassword`, `BaseUserAuthMethod` or `PasswordHasher`.
+- 4.1.0 never writes the plaintext column: users created or passwords changed on 4.1.0 exist only as hashes.
 - User serialization is version 3 (no plaintext); v3 streams are readable only by 4.1.0+, v1/v2 still load.
 - `DMSSession` gains `setPrincipal/getPrincipal/getSecurityService`; with security off nothing changes.
 
