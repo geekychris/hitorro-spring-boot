@@ -380,8 +380,16 @@ class Jackson2RestGoldenTest {
             }
         }
         for (Map.Entry<String, String> e : golden.entrySet()) {
-            assertEquals(e.getValue(), out.get(e.getKey()), e.getKey());
+            assertEquals(normalizeNpe(e.getValue()), normalizeNpe(out.get(e.getKey())), e.getKey());
         }
         assertEquals(golden.keySet(), out.keySet());
+    }
+
+    // A helpful NullPointerException names the null variable ("text") only when the
+    // class that threw it was compiled with debug info; otherwise it says
+    // "<parameter1>". Which one a build gets depends on how the dependency jar in its
+    // Maven repository was built, so compare the messages without the name.
+    private static String normalizeNpe(String s) {
+        return s == null ? null : s.replaceAll("because \\\\\"[^\\\\\"]*\\\\\" is null", "because <var> is null");
     }
 }
