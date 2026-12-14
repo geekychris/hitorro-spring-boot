@@ -32,7 +32,7 @@ class StartupPasswordMigrationTest {
         for (Class<?> c : ApiFixture.ENTITIES) {
             tm.addTypeIfAbsent(c);
         }
-        sf = ApiTestSessions.openH2("startupmigration" + UUID.randomUUID().toString().replace("-", ""), ApiFixture.ENTITIES);
+        sf = ApiTestSessions.openH2("startupmigration" + UUID.randomUUID().toString().replace("-", ""), ApiFixture.PERSISTED);
         BaseDMSService.s_initialized = true;
     }
 

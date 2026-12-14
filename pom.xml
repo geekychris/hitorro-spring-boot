@@ -27,7 +27,7 @@
         <!-- Hitorro version -->
         <hitorro.version>4.0.0</hitorro.version>
         <!-- basedms 3.1.0+ is the Hibernate 7 port, which Spring Boot 4 requires -->
-        <hitorro-basedms.version>4.2.0</hitorro-basedms.version>
+        <hitorro-basedms.version>4.4.0</hitorro-basedms.version>
         
         <!-- springdoc 3.1.x targets Spring Boot 4.1 -->
         <springdoc.version>3.1.1</springdoc.version>

@@ -183,9 +183,26 @@ public class ObjectsController {
             }
             parent = cc;
         }
-        session.persist(created);
-        if (parent != null) {
-            created.addContainer(parent);
+        if (parent instanceof Folder pf && created instanceof Folder f) {
+            // a folder in a folder is part of the tree: it gets its path, and a name that is taken is 409
+            try {
+                created = com.hitorro.basedms.folder.FolderService.createFolder(session, pf, f.getName());
+            } catch (com.hitorro.basedms.folder.FolderService.NameTakenException e) {
+                throw new ApiExceptions.ConflictException(e.getMessage());
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException(e.getMessage());
+            }
+            if (body.note() != null) {
+                created.setNote(body.note());
+            }
+        } else {
+            session.persist(created);
+            if (parent != null) {
+                created.addContainer(parent);
+                if (parent instanceof Folder pf) {
+                    created.setOwningContainer(pf);   // the folder it is created in is its primary location
+                }
+            }
         }
         session.commit();
         return ResponseEntity.created(URI.create("/api/v1/objects/" + created.getGuid())).body(ObjectAccess.toDto(created));
