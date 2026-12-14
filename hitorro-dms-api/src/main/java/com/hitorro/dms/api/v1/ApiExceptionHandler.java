@@ -47,6 +47,12 @@ public class ApiExceptionHandler {
         return reply(HttpStatus.NOT_FOUND, "not_found", "Not found");
     }
 
+    /** Checked out by somebody else: 423 Locked, and who holds it. */
+    @ExceptionHandler(com.hitorro.base.objects.ObjectLockedException.class)
+    ResponseEntity<ErrorDto> locked(com.hitorro.base.objects.ObjectLockedException e) {
+        return reply(HttpStatus.LOCKED, "locked", "Checked out by " + e.getLockOwner());
+    }
+
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
     ResponseEntity<ErrorDto> forbidden() {
         return reply(HttpStatus.FORBIDDEN, "forbidden", "Not permitted");

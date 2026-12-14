@@ -45,6 +45,17 @@ public final class ApiFixture {
             DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
     };
 
+    /** The phase 2 entities (ACLs, labels, audit) are mapped but are not DMS types, so the type manager does not get them. */
+    public static final Class<?>[] SESSION_ENTITIES = withSupport();
+
+    private static Class<?>[] withSupport() {
+        Class<?>[] extra = {com.hitorro.base.objects.Acl.class, com.hitorro.base.objects.AclEntry.class,
+                com.hitorro.base.objects.VersionLabel.class, com.hitorro.base.objects.AuditEvent.class};
+        Class<?>[] all = java.util.Arrays.copyOf(ENTITIES, ENTITIES.length + extra.length);
+        System.arraycopy(extra, 0, all, ENTITIES.length, extra.length);
+        return all;
+    }
+
     public SessionFactory sessionFactory;
     public final DmsSessions sessions = new DmsSessions(ApiTestSessions::open);
     public String aliceToken;
@@ -64,10 +75,11 @@ public final class ApiFixture {
             tm.addTypeIfAbsent(c);
         }
         sessionFactory = url == null
-                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), ENTITIES)
-                : ApiTestSessions.openJdbc(url, user, password, ENTITIES);
+                ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), SESSION_ENTITIES)
+                : ApiTestSessions.openJdbc(url, user, password, SESSION_ENTITIES);
         // a running application has its DMS services started: the triggers then assign guids and canonical guids
         BaseDMSService.s_initialized = true;
+        resetStoreCache();
         DMSSession s = ApiTestSessions.open();
         Store store = new Store();
         store.setName("api-test");
@@ -97,6 +109,23 @@ public final class ApiFixture {
         expiredToken = token(alice, new Date(System.currentTimeMillis() - 3_600_000L), false);
     }
 
+    /**
+     * basedms caches the stores for the whole JVM (StoreUtil) and has no reset: without this, the next test class
+     * keeps the previous fixture's default store, whose directory is gone, and uploads fail with 503. Which class runs
+     * first differs between file systems, so it passed on macOS and failed on Jenkins.
+     */
+    private static void resetStoreCache() {
+        try {
+            java.lang.reflect.Field f = com.hitorro.basedms.StoreUtil.class.getDeclaredField("s_storeCache");
+            f.setAccessible(true);
+            synchronized (com.hitorro.basedms.StoreUtil.class) {
+                f.set(null, null);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot reset basedms' store cache", e);
+        }
+    }
+
     private static String guid(Object o) {
         String code = com.hitorro.util.typesystem.TypeManager.getTypeManager().getTypeForClass(o.getClass()).getName();
         return code + ":" + UUID.randomUUID();
@@ -104,6 +133,7 @@ public final class ApiFixture {
 
     public void close() {
         BaseDMSService.s_initialized = false;
+        resetStoreCache();
         sessionFactory.close();
     }
 

@@ -89,8 +89,7 @@ class ApiAuthenticationTest {
         mvc.perform(get("/api/v1/objects").header("Authorization", "Bearer " + fixture.aliceToken)).andExpect(status().isOk());
         DMSSession s = ApiTestSessions.open();
         try {
-            List<Object> all = new java.util.ArrayList<>();
-            s.getObjects(com.hitorro.base.objects.ApiToken.class, "", all);
+            List<com.hitorro.base.objects.ApiToken> all = s.findAll(com.hitorro.base.objects.ApiToken.class);
             assertFalse(all.isEmpty());
             for (Object o : all) {
                 com.hitorro.base.objects.ApiToken t = (com.hitorro.base.objects.ApiToken) o;
@@ -172,9 +171,7 @@ class ApiAuthenticationTest {
     private static String subjectOf(String name) {
         DMSSession s = ApiTestSessions.open();
         try {
-            List<Object> found = new java.util.ArrayList<>();
-            s.getObjects(User.class, "where name = :a", found, name);
-            return ((User) found.get(0)).getOidcSubject();
+            return s.findOne(User.class, "where name = :a", java.util.Map.of("a", name)).getOidcSubject();
         } finally {
             s.close();
         }
