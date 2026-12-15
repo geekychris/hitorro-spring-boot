@@ -460,3 +460,16 @@ Built on top of the Hitorro framework by Chris Collins.
 `postgres://user:<password>@host:port/db`) when set: a fresh database per test class, no Docker. Without it, it
 starts a PostgreSQL Testcontainer; with neither it skips (`REQUIRE_TEST_DATABASE=1` makes that a failure).
 `cloudstack.build.yaml` declares the `postgres` capability so the sandbox and Jenkins provide the database.
+
+## DMS API: OpenAPI spec
+
+The OpenAPI description of the DMS API is served at `GET /v3/api-docs/dms-v1` (JSON) and `GET /v3/api-docs.yaml/dms-v1`
+(YAML). There is no `/api/v1/openapi`. The spec is **public by design**: it describes the API and holds no data, and
+clients need it to generate code before they have a token, so it is readable without credentials. A request that sends
+a DMS API token (or OIDC JWT) as a bearer token gets the same 200. Everything under `/api/v1/**` still requires a token.
+A copy is committed as `hitorro-dms-api/openapi/dms-v1.yaml`.
+
+`created` of a document's contents list (`GET /api/v1/objects/{guid}/contents`) is a full ISO-8601 timestamp. basedms
+stores a content's creation date as a SQL DATE (day only), so the time of day is taken from the stored file's
+modification time when that falls on the stored day; otherwise only the day (at midnight) is known. Storing the full
+timestamp is a change in hitorro-basedms.
