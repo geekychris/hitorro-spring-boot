@@ -357,6 +357,150 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/unlink:
+    post:
+      tags:
+      - folders
+      summary: Remove a link
+      description: "The primary folder cannot be unlinked (400): move the object instead."
+      operationId: unlink
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FolderRef"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "403":
+          description: "Visible, but the caller lacks CHANGE_LOCATION or RELATE"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/move:
+    post:
+      tags:
+      - folders
+      summary: Move an object
+      description: from defaults to the primary folder. A moved primary folder keeps
+        the other links. A folder is moved with everything below it.
+      operationId: move
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "403":
+          description: "Visible, but the caller lacks CHANGE_LOCATION or RELATE"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "409":
+          description: The name is taken at the target
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/link:
+    post:
+      tags:
+      - folders
+      summary: Link an object into a folder (multi-filing)
+      operationId: link
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FolderRef"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "403":
+          description: "Visible, but the caller lacks CHANGE_LOCATION or RELATE"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LocationsDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/objects/{guid}/lifecycle/promote:
     post:
       tags:
@@ -576,6 +720,90 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/folders:
+    get:
+      tags:
+      - folders
+      summary: Find a folder by path
+      operationId: byPath
+      parameters:
+      - name: path
+        in: query
+        description: e.g. /Projects/Hitorro/Specs; case-insensitive
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "400":
+          description: Not a valid path
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "404":
+          description: "No such folder, or not visible to the caller"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - folders
+      summary: Create a folder
+      description: "With path, every missing segment is created and the last folder\
+        \ is returned (201 when something was created is not distinguished: the answer\
+        \ is always 201 with the folder). With parent and name, one folder is created\
+        \ in the parent. A cabinet (no parent) needs an administrator."
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFolderRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "404":
+          description: The parent is unknown or not visible
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "409":
+          description: A sibling of that name exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FolderDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/assemblies:
     post:
       tags:
@@ -583,7 +811,7 @@ paths:
       summary: Take a snapshot
       description: Needs READ on the root and BROWSE on every node (403 with a count
         otherwise). 409 when a node cannot be resolved.
-      operationId: create_2
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -637,25 +865,25 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/RenditionStatusDto"
+                $ref: "#/components/schemas/AssemblyRenditionStatusDto"
         "202":
           description: Queued or running
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/RenditionStatusDto"
+                $ref: "#/components/schemas/AssemblyRenditionStatusDto"
         "400":
           description: Bad Request
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/RenditionStatusDto"
+                $ref: "#/components/schemas/AssemblyRenditionStatusDto"
         "403":
           description: Forbidden
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/RenditionStatusDto"
+                $ref: "#/components/schemas/AssemblyRenditionStatusDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/acls:
@@ -684,7 +912,7 @@ paths:
       description: "Entries name accessor user, role, owner or world and a level;\
         \ only administrators create templates (403 otherwise). 409 when the name\
         \ is taken."
-      operationId: create_3
+      operationId: create_4
       requestBody:
         content:
           application/json:
@@ -882,6 +1110,46 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/folders/{guid}/children:
+    get:
+      tags:
+      - folders
+      summary: List a folder
+      description: "Subfolders first (by name), then the other objects, newest first.\
+        \ Only what the caller may browse is listed or counted."
+      operationId: children
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        description: 0 based
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        description: at most the server's maximum page size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageDtoObjectDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/contents/{id}:
     get:
       tags:
@@ -900,6 +1168,62 @@ paths:
       responses:
         "200":
           description: OK
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/contents/{id}/renditions/{format}:
+    get:
+      tags:
+      - contents
+      summary: A rendition of a file
+      description: "200 with the bytes when the rendition is ready. Otherwise 202\
+        \ (queued, ask again; Retry-After says when) or 422 when it cannot be made.\
+        \ 404 for an unknown or unreadable file, and for a format that is unknown."
+      operationId: rendition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: format
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: modifier
+        in: query
+        description: e.g. thumb_256 or page_3
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                type: object
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                type: object
+        "422":
+          description: Unprocessable Content
+          content:
+            '*/*':
+              schema:
+                type: object
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":

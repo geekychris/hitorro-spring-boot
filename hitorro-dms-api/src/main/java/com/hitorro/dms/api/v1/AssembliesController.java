@@ -35,7 +35,7 @@ import com.hitorro.dms.api.v1.ApiExceptions.NotFoundException;
 import com.hitorro.dms.api.v1.Dtos.AssemblyDto;
 import com.hitorro.dms.api.v1.Dtos.CreateAssemblyRequest;
 import com.hitorro.dms.api.v1.Dtos.DiffDto;
-import com.hitorro.dms.api.v1.Dtos.RenditionStatusDto;
+import com.hitorro.dms.api.v1.Dtos.AssemblyRenditionStatusDto;
 import com.hitorro.dms.api.web.DmsSessionFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -105,7 +105,7 @@ public class AssembliesController {
     @Operation(summary = "Render the assembly to one PDF with a bookmark per node", description = "Only format=pdf. 202 while it is being made; asking again returns the finished one. Needs READ on every node (403 with a count otherwise).",
             responses = {@ApiResponse(responseCode = "200", description = "Ready"), @ApiResponse(responseCode = "202", description = "Queued or running"),
                     @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403")})
-    public ResponseEntity<RenditionStatusDto> render(@PathVariable String id, @RequestParam(defaultValue = "pdf") String format,
+    public ResponseEntity<AssemblyRenditionStatusDto> render(@PathVariable String id, @RequestParam(defaultValue = "pdf") String format,
                                                      HttpServletRequest request) {
         if (!"pdf".equals(format.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("only format=pdf is supported");
@@ -119,7 +119,7 @@ public class AssembliesController {
             throw new ConflictException(e.getMessage());
         }
         session.commit();
-        RenditionStatusDto body = new RenditionStatusDto(r.status().name().toLowerCase(Locale.ROOT), r.contentId(), r.error());
+        AssemblyRenditionStatusDto body = new AssemblyRenditionStatusDto(r.status().name().toLowerCase(Locale.ROOT), r.contentId(), r.error());
         return ResponseEntity.status(r.status() == RenditionService.Status.READY ? HttpStatus.OK : HttpStatus.ACCEPTED).body(body);
     }
 

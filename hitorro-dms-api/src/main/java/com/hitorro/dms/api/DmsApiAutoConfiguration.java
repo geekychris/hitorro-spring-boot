@@ -24,6 +24,9 @@ package com.hitorro.dms.api;
 import com.hitorro.dms.api.security.DmsSessions;
 import com.hitorro.dms.api.v1.ApiExceptionHandler;
 import com.hitorro.dms.api.v1.ContentsController;
+import com.hitorro.dms.api.v1.FilingController;
+import com.hitorro.dms.api.v1.FoldersController;
+import com.hitorro.dms.api.v1.RenditionsController;
 import com.hitorro.dms.api.v1.ObjectsController;
 import com.hitorro.dms.api.v1.VersionsController;
 import com.hitorro.spring.autoconfigure.dms.DMSAutoConfiguration;
@@ -44,8 +47,8 @@ import org.springframework.context.annotation.Import;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "hitorro.dms.api", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(DmsApiProperties.class)
-@Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, com.hitorro.dms.api.v1.AclController.class,
-        com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
+@Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class,
+        com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         com.hitorro.dms.api.v1.ChildrenController.class, com.hitorro.dms.api.v1.StructureController.class,
         com.hitorro.dms.api.v1.AssembliesController.class, com.hitorro.dms.api.v1.LifecycleController.class,
         ApiExceptionHandler.class})

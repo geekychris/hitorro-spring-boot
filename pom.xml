@@ -7,7 +7,7 @@
 
     <groupId>com.hitorro</groupId>
     <artifactId>hitorro-spring-boot-parent</artifactId>
-    <version>4.1.0</version>
+    <version>4.3.0</version>
     <packaging>pom</packaging>
 
     <name>Hitorro Spring Boot Integration</name>

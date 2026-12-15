@@ -127,6 +127,39 @@ public final class Dtos {
     public record ErrorDto(String error, String message) {
     }
 
+    @Schema(description = "A folder of the tree")
+    public record FolderDto(
+            String guid,
+            String name,
+            @Schema(description = "Materialised path, e.g. /Projects/Hitorro/Specs", example = "/Projects/Hitorro") String path,
+            @Schema(description = "guid of the parent folder; null for a cabinet") String parentGuid,
+            boolean cabinet) {
+    }
+
+    @Schema(description = "Create folders: either path (every missing segment is made) or parent and name")
+    public record CreateFolderRequest(
+            @Schema(description = "Full path; missing segments are created. A cabinet needs an administrator.", example = "/Projects/Hitorro/Specs") String path,
+            @Schema(description = "guid of the parent folder (with name)") String parent,
+            @Schema(description = "Name of the new folder (with parent); omit parent to make a cabinet (administrators)") String name) {
+    }
+
+    @Schema(description = "Move an object. from defaults to its primary folder.")
+    public record MoveRequest(@Schema(description = "guid of the folder it leaves", requiredMode = Schema.RequiredMode.NOT_REQUIRED) String from,
+                              @Schema(description = "guid of the folder it goes to", requiredMode = Schema.RequiredMode.REQUIRED) String to) {
+    }
+
+    @Schema(description = "Link or unlink an object")
+    public record FolderRef(@Schema(description = "guid of the folder", requiredMode = Schema.RequiredMode.REQUIRED) String folder) {
+    }
+
+    @Schema(description = "Where an object is filed")
+    public record LocationsDto(@Schema(description = "guid of the primary folder") String primary, List<String> links) {
+    }
+
+    @Schema(description = "The state of a rendition that is not ready")
+    public record RenditionStatusDto(String status, String format, String modifier) {
+    }
+
     // ---- phase 4: virtual documents, assemblies, lifecycles
 
     @Schema(description = "Add a child to a virtual document (a version of the parent)")
@@ -198,8 +231,8 @@ public final class Dtos {
     public record DiffDto(List<DiffNode> added, List<DiffNode> removed, List<DiffNode> moved, List<DiffNode> changed) {
     }
 
-    @Schema(description = "The state of a rendition")
-    public record RenditionStatusDto(@Schema(description = "ready, pending or failed") String status, Long contentId, String error) {
+    @Schema(description = "The state of an assembly's rendition")
+    public record AssemblyRenditionStatusDto(@Schema(description = "ready, pending or failed") String status, Long contentId, String error) {
     }
 
     @Schema(description = "Move an object to another state of its lifecycle")

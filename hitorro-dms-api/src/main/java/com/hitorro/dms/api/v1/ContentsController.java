@@ -118,6 +118,11 @@ public class ContentsController {
             // same answer for unknown and not visible
             throw new NotFoundException();
         }
+        stream(session, c, request, response);
+    }
+
+    /** Sends a content the caller may read (the original or a rendition), with Range support. */
+    static void stream(DMSSession session, Content c, HttpServletRequest request, HttpServletResponse response) throws IOException {
         long size = c.getContentSize();
         long start = 0;
         long end = size - 1;
