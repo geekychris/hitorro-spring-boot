@@ -60,7 +60,7 @@ import java.util.Locale;
 public class AssembliesController {
 
     @PostMapping
-    @Operation(summary = "Take a snapshot", description = "Needs READ on the root and BROWSE on every node (403 with a count otherwise). 409 when a node cannot be resolved.",
+    @Operation(operationId = "snapshot", summary = "Take a snapshot", description = "Needs READ on the root and BROWSE on every node (403 with a count otherwise). 409 when a node cannot be resolved.",
             responses = {@ApiResponse(responseCode = "201"), @ApiResponse(responseCode = "403"), @ApiResponse(responseCode = "409")})
     public ResponseEntity<AssemblyDto> create(@RequestBody CreateAssemblyRequest body, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);

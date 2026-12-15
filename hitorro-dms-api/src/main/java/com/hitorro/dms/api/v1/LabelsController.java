@@ -51,7 +51,7 @@ import java.util.List;
 public class LabelsController {
 
     @GetMapping
-    @Operation(summary = "The labels of the tree this object is in", description = "Includes CURRENT and LATEST, which cannot be changed.")
+    @Operation(operationId = "list_3", summary = "The labels of the tree this object is in", description = "Includes CURRENT and LATEST, which cannot be changed.")
     public List<LabelDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);

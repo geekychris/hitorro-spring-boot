@@ -73,7 +73,7 @@ public class AclController {
     }
 
     @PostMapping("/acls")
-    @Operation(summary = "Create an ACL", description = "Entries name accessor user, role, owner or world and a level; only administrators "
+    @Operation(operationId = "create_3", summary = "Create an ACL", description = "Entries name accessor user, role, owner or world and a level; only administrators "
             + "create templates (403 otherwise). 409 when the name is taken.")
     public ResponseEntity<AclDto> create(@RequestBody CreateAclRequest body, HttpServletRequest request) {
         if (body == null || body.name() == null || body.name().isBlank()) {

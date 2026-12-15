@@ -60,7 +60,7 @@ import java.util.List;
 public class ChildrenController {
 
     @GetMapping
-    @Operation(summary = "The children of a version, in order", description = "Resolved one level down. A child the caller cannot browse is a hidden node: its place, nothing else.")
+    @Operation(operationId = "listChildren", summary = "The children of a version, in order", description = "Resolved one level down. A child the caller cannot browse is a hidden node: its place, nothing else.")
     public List<NodeDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject parent = ObjectAccess.find(session, guid);

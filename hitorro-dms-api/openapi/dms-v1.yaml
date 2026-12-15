@@ -634,7 +634,7 @@ paths:
       summary: "The children of a version, in order"
       description: "Resolved one level down. A child the caller cannot browse is a\
         \ hidden node: its place, nothing else."
-      operationId: list_3
+      operationId: listChildren
       parameters:
       - name: guid
         in: path
@@ -811,7 +811,7 @@ paths:
       summary: Take a snapshot
       description: Needs READ on the root and BROWSE on every node (403 with a count
         otherwise). 409 when a node cannot be resolved.
-      operationId: create_3
+      operationId: snapshot
       requestBody:
         content:
           application/json:
@@ -912,7 +912,7 @@ paths:
       description: "Entries name accessor user, role, owner or world and a level;\
         \ only administrators create templates (403 otherwise). 409 when the name\
         \ is taken."
-      operationId: create_4
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -1064,7 +1064,7 @@ paths:
       - labels
       summary: The labels of the tree this object is in
       description: "Includes CURRENT and LATEST, which cannot be changed."
-      operationId: list_4
+      operationId: list_3
       parameters:
       - name: guid
         in: path
@@ -1090,7 +1090,7 @@ paths:
       - audit
       summary: The audit trail of an object
       description: Oldest first. 403 without the view_audit permission.
-      operationId: list_5
+      operationId: list_4
       parameters:
       - name: guid
         in: path

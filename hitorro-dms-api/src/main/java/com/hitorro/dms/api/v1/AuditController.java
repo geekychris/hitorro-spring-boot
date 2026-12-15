@@ -44,7 +44,7 @@ import java.util.List;
 public class AuditController {
 
     @GetMapping
-    @Operation(summary = "The audit trail of an object", description = "Oldest first. 403 without the view_audit permission.")
+    @Operation(operationId = "list_4", summary = "The audit trail of an object", description = "Oldest first. 403 without the view_audit permission.")
     public List<AuditEventDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
