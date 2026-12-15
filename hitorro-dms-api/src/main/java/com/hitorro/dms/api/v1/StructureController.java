@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StructureController {
 
     @GetMapping
-    @Operation(summary = "The structure below a version, resolved",
+    @Operation(operationId = "getStructure", summary = "The structure below a version, resolved",
             description = "label: the label rows without a binding resolve with (CURRENT when omitted). depth: 1 to 20, default 10. "
                     + "A node the caller cannot browse is a hidden node (its place only); BROWSE gives metadata without content.")
     public NodeDto structure(@PathVariable String guid, @RequestParam(required = false) String label,

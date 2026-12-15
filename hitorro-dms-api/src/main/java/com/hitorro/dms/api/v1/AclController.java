@@ -62,7 +62,7 @@ import java.util.Locale;
 public class AclController {
 
     @GetMapping("/acls")
-    @Operation(summary = "List the ACL templates")
+    @Operation(operationId = "listAcls", summary = "List the ACL templates")
     public List<AclDto> templates(HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         List<AclDto> out = new ArrayList<>();
@@ -73,7 +73,7 @@ public class AclController {
     }
 
     @PostMapping("/acls")
-    @Operation(summary = "Create an ACL", description = "Entries name accessor user, role, owner or world and a level; only administrators "
+    @Operation(operationId = "createAcl", summary = "Create an ACL", description = "Entries name accessor user, role, owner or world and a level; only administrators "
             + "create templates (403 otherwise). 409 when the name is taken.")
     public ResponseEntity<AclDto> create(@RequestBody CreateAclRequest body, HttpServletRequest request) {
         if (body == null || body.name() == null || body.name().isBlank()) {
@@ -110,7 +110,7 @@ public class AclController {
     }
 
     @GetMapping("/objects/{guid}/acl")
-    @Operation(summary = "The ACL of an object", description = "404 when the object follows the realm rule and has none.")
+    @Operation(operationId = "getObjectAcl", summary = "The ACL of an object", description = "404 when the object follows the realm rule and has none.")
     public AclDto get(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -121,7 +121,7 @@ public class AclController {
     }
 
     @PutMapping("/objects/{guid}/acl")
-    @Operation(summary = "Set the ACL of an object", description = "By name; needs the change-permission permit (403 otherwise).")
+    @Operation(operationId = "setObjectAcl", summary = "Set the ACL of an object", description = "By name; needs the change-permission permit (403 otherwise).")
     public ObjectDto set(@PathVariable String guid, @RequestBody SetAclRequest body, HttpServletRequest request) {
         if (body == null || body.acl() == null || body.acl().isBlank()) {
             throw new BadRequestException("acl is required");

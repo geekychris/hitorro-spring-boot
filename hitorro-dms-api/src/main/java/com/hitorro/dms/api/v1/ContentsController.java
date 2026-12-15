@@ -68,7 +68,7 @@ public class ContentsController {
     private static final int Buffer = 64 * 1024;
 
     @GetMapping("/objects/{guid}/contents")
-    @Operation(summary = "List the files of an object")
+    @Operation(operationId = "listObjectContents", summary = "List the files of an object")
     public List<ContentDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -80,7 +80,7 @@ public class ContentsController {
     }
 
     @PostMapping(value = "/objects/{guid}/contents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Upload a file", description = "multipart/form-data with the file in the part named file; "
+    @Operation(operationId = "uploadObjectContent", summary = "Upload a file", description = "multipart/form-data with the file in the part named file; "
             + "the part is streamed into the store. A file of the same name replaces the earlier one.")
     public ResponseEntity<ContentDto> upload(@PathVariable String guid, HttpServletRequest request) throws IOException, jakarta.servlet.ServletException {
         DMSSession session = DmsSessionFilter.session(request);
@@ -110,7 +110,7 @@ public class ContentsController {
     }
 
     @GetMapping("/contents/{id}")
-    @Operation(summary = "Download a file", description = "Supports a single byte range (Range: bytes=0-99): 206, or 416 when it is outside the file.")
+    @Operation(operationId = "downloadContent", summary = "Download a file", description = "Supports a single byte range (Range: bytes=0-99): 206, or 416 when it is outside the file.")
     public void download(@PathVariable long id, HttpServletRequest request, HttpServletResponse response) throws IOException {
         DMSSession session = DmsSessionFilter.session(request);
         Content c = (Content) session.getSingleObjectById(Content.class, id);

@@ -47,14 +47,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class LifecycleController {
 
     @PostMapping("/promote")
-    @Operation(summary = "Promote to a later state", description = "Checks the entry criteria of the state (409 with the reason when they are not met), sets its label and ACL.",
+    @Operation(operationId = "promoteObject", summary = "Promote to a later state", description = "Checks the entry criteria of the state (409 with the reason when they are not met), sets its label and ACL.",
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403"), @ApiResponse(responseCode = "409")})
     public LifecycleDto promote(@PathVariable String guid, @RequestBody LifecycleMoveRequest body, HttpServletRequest request) {
         return move(guid, body, request, true);
     }
 
     @PostMapping("/demote")
-    @Operation(summary = "Demote to an earlier state", description = "Takes back the label of the state that is left.")
+    @Operation(operationId = "demoteObject", summary = "Demote to an earlier state", description = "Takes back the label of the state that is left.")
     public LifecycleDto demote(@PathVariable String guid, @RequestBody LifecycleMoveRequest body, HttpServletRequest request) {
         return move(guid, body, request, false);
     }

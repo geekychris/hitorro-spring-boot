@@ -60,7 +60,7 @@ import java.util.Locale;
 public class AssembliesController {
 
     @PostMapping
-    @Operation(summary = "Take a snapshot", description = "Needs READ on the root and BROWSE on every node (403 with a count otherwise). 409 when a node cannot be resolved.",
+    @Operation(operationId = "createAssembly", summary = "Take a snapshot", description = "Needs READ on the root and BROWSE on every node (403 with a count otherwise). 409 when a node cannot be resolved.",
             responses = {@ApiResponse(responseCode = "201"), @ApiResponse(responseCode = "403"), @ApiResponse(responseCode = "409")})
     public ResponseEntity<AssemblyDto> create(@RequestBody CreateAssemblyRequest body, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
@@ -88,21 +88,21 @@ public class AssembliesController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "An assembly and its tree", description = "{id} is the guid of the assembly. Every node is judged by the caller's access now.")
+    @Operation(operationId = "getAssembly", summary = "An assembly and its tree", description = "{id} is the guid of the assembly. Every node is judged by the caller's access now.")
     public AssemblyDto get(@PathVariable String id, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         return dto(session, find(session, id));
     }
 
     @GetMapping("/{a}/diff/{b}")
-    @Operation(summary = "What changed from assembly a to assembly b", description = "Added, removed, moved and changed nodes, keyed by node key and the child's tree.")
+    @Operation(operationId = "diffAssemblies", summary = "What changed from assembly a to assembly b", description = "Added, removed, moved and changed nodes, keyed by node key and the child's tree.")
     public DiffDto diff(@PathVariable String a, @PathVariable String b, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         return StructureDtos.diff(AssemblyService.diff(session, find(session, a), find(session, b)));
     }
 
     @PostMapping("/{id}/render")
-    @Operation(summary = "Render the assembly to one PDF with a bookmark per node", description = "Only format=pdf. 202 while it is being made; asking again returns the finished one. Needs READ on every node (403 with a count otherwise).",
+    @Operation(operationId = "renderAssembly", summary = "Render the assembly to one PDF with a bookmark per node", description = "Only format=pdf. 202 while it is being made; asking again returns the finished one. Needs READ on every node (403 with a count otherwise).",
             responses = {@ApiResponse(responseCode = "200", description = "Ready"), @ApiResponse(responseCode = "202", description = "Queued or running"),
                     @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403")})
     public ResponseEntity<AssemblyRenditionStatusDto> render(@PathVariable String id, @RequestParam(defaultValue = "pdf") String format,

@@ -77,14 +77,14 @@ public class ObjectsController {
     }
 
     @GetMapping("/{guid}")
-    @Operation(summary = "Get an object", responses = {@ApiResponse(responseCode = "200"),
+    @Operation(operationId = "getObject", summary = "Get an object", responses = {@ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "404", description = "Unknown, or not visible to the caller")})
     public ObjectDto get(@PathVariable String guid, HttpServletRequest request) {
         return ObjectAccess.toDto(ObjectAccess.find(DmsSessionFilter.session(request), guid));
     }
 
     @GetMapping
-    @Operation(summary = "List objects", description = "Newest versions only; ordered by creation. "
+    @Operation(operationId = "listObjects", summary = "List objects", description = "Newest versions only; ordered by creation. "
             + "q is a case-insensitive substring of the title, name or note.")
     public PageDto<ObjectDto> list(
             @Parameter(description = "document, folder or container") @RequestParam(required = false) String type,
@@ -148,7 +148,7 @@ public class ObjectsController {
     }
 
     @PostMapping
-    @Operation(summary = "Create an object")
+    @Operation(operationId = "createObject", summary = "Create an object")
     public ResponseEntity<ObjectDto> create(@RequestBody CreateObjectRequest body, HttpServletRequest request) {
         if (body == null || body.type() == null || body.title() == null || body.title().isBlank()) {
             throw new BadRequestException("type and title are required");
@@ -209,7 +209,7 @@ public class ObjectsController {
     }
 
     @PatchMapping("/{guid}")
-    @Operation(summary = "Change an object", description = "Fields that are left out are not changed.",
+    @Operation(operationId = "patchObject", summary = "Change an object", description = "Fields that are left out are not changed.",
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "403", description = "Visible, but not writable"),
                     @ApiResponse(responseCode = "404")})
     public ObjectDto patch(@PathVariable String guid, @RequestBody PatchObjectRequest body, HttpServletRequest request) {
@@ -242,7 +242,7 @@ public class ObjectsController {
     }
 
     @DeleteMapping("/{guid}")
-    @Operation(summary = "Delete an object", responses = {@ApiResponse(responseCode = "204"),
+    @Operation(operationId = "deleteObject", summary = "Delete an object", responses = {@ApiResponse(responseCode = "204"),
             @ApiResponse(responseCode = "403", description = "Visible, but not deletable"), @ApiResponse(responseCode = "404")})
     public ResponseEntity<Void> delete(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);

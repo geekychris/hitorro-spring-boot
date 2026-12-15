@@ -74,7 +74,7 @@ public class FoldersController {
     }
 
     @GetMapping
-    @Operation(summary = "Find a folder by path", responses = {@ApiResponse(responseCode = "200"),
+    @Operation(operationId = "getFolderByPath", summary = "Find a folder by path", responses = {@ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "400", description = "Not a valid path"),
             @ApiResponse(responseCode = "404", description = "No such folder, or not visible to the caller")})
     public FolderDto byPath(@Parameter(description = "e.g. /Projects/Hitorro/Specs; case-insensitive") @RequestParam String path,
@@ -93,7 +93,7 @@ public class FoldersController {
     }
 
     @GetMapping("/{guid}/children")
-    @Operation(summary = "List a folder", description = "Subfolders first (by name), then the other objects, newest first. "
+    @Operation(operationId = "listFolderChildren", summary = "List a folder", description = "Subfolders first (by name), then the other objects, newest first. "
             + "Only what the caller may browse is listed or counted.")
     public PageDto<ObjectDto> children(@PathVariable String guid,
                                        @Parameter(description = "0 based") @RequestParam(defaultValue = "0") int page,
@@ -123,7 +123,7 @@ public class FoldersController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a folder", description = "With path, every missing segment is created and the last folder is returned "
+    @Operation(operationId = "createFolder", summary = "Create a folder", description = "With path, every missing segment is created and the last folder is returned "
             + "(201 when something was created is not distinguished: the answer is always 201 with the folder). With parent and name, "
             + "one folder is created in the parent. A cabinet (no parent) needs an administrator.",
             responses = {@ApiResponse(responseCode = "201"), @ApiResponse(responseCode = "400"),

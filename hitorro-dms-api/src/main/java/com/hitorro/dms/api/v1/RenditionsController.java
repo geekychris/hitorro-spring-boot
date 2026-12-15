@@ -58,7 +58,7 @@ import java.io.IOException;
 @Tag(name = "contents")
 public class RenditionsController {
     @GetMapping("/{format}")
-    @Operation(summary = "A rendition of a file", description = "200 with the bytes when the rendition is ready. Otherwise 202 "
+    @Operation(operationId = "getContentRendition", summary = "A rendition of a file", description = "200 with the bytes when the rendition is ready. Otherwise 202 "
             + "(queued, ask again; Retry-After says when) or 422 when it cannot be made. 404 for an unknown or unreadable "
             + "file, and for a format that is unknown.",
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "202"),

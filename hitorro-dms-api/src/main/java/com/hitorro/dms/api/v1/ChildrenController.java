@@ -60,7 +60,7 @@ import java.util.List;
 public class ChildrenController {
 
     @GetMapping
-    @Operation(summary = "The children of a version, in order", description = "Resolved one level down. A child the caller cannot browse is a hidden node: its place, nothing else.")
+    @Operation(operationId = "listChildren", summary = "The children of a version, in order", description = "Resolved one level down. A child the caller cannot browse is a hidden node: its place, nothing else.")
     public List<NodeDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject parent = ObjectAccess.find(session, guid);
@@ -73,7 +73,7 @@ public class ChildrenController {
     }
 
     @PostMapping
-    @Operation(summary = "Add a child", responses = {@ApiResponse(responseCode = "201"),
+    @Operation(operationId = "addChild", summary = "Add a child", responses = {@ApiResponse(responseCode = "201"),
             @ApiResponse(responseCode = "409", description = "The child's structure contains the parent"),
             @ApiResponse(responseCode = "403", description = "Needs VERSION on the parent and RELATE on the child")})
     public ResponseEntity<ChildDto> add(@PathVariable String guid, @RequestBody AddChildRequest body, HttpServletRequest request) {
@@ -111,7 +111,7 @@ public class ChildrenController {
     }
 
     @DeleteMapping
-    @Operation(summary = "Remove a child (the child itself stays)", responses = {@ApiResponse(responseCode = "204"), @ApiResponse(responseCode = "404")})
+    @Operation(operationId = "removeChild", summary = "Remove a child (the child itself stays)", responses = {@ApiResponse(responseCode = "204"), @ApiResponse(responseCode = "404")})
     public ResponseEntity<Void> remove(@PathVariable String guid, @RequestParam long containmentId, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject parent = ObjectAccess.find(session, guid);
