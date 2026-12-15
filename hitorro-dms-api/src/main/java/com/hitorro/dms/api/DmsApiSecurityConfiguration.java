@@ -67,6 +67,22 @@ public class DmsApiSecurityConfiguration {
         return new DmsUserMapper(sessions);
     }
 
+    /**
+     * The OpenAPI description ({@code /v3/api-docs/dms-v1}, also {@code .yaml}) is public by design: it describes the
+     * API and holds no data, and generating clients needs it before they have a token. A request that carries a bearer
+     * token is answered the same way; the token is not checked.
+     */
+    @Bean
+    @Order(99)
+    public SecurityFilterChain dmsApiSpecSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/v3/api-docs.yaml/**")
+                .csrf(c -> c.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll());
+        return http.build();
+    }
+
     @Bean
     @Order(100)
     public SecurityFilterChain dmsApiSecurityFilterChain(HttpSecurity http, DmsSessions sessions, DmsUserMapper mapper,

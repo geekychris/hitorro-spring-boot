@@ -255,7 +255,33 @@ public class ContentsController {
     private static ContentDto toDto(Content c) {
         ContentType ct = c.getContentType();
         return new ContentDto(c.getId() == null ? 0 : c.getId(), c.getOriginalFileName(), ct == null ? null : ct.getMimeType(),
-                c.getContentSize(), c.getCreationDate() == null ? null : java.time.Instant.ofEpochMilli(c.getCreationDate().getTime()),
+                c.getContentSize(), created(c),
                 "/api/v1/contents/" + c.getId());
+    }
+
+    /**
+     * The basedms {@code Content} maps its creation date as a SQL DATE, so the database keeps only the day. The stored
+     * file is written when the content is, so its modification time restores the time of day; it is used only when it
+     * falls on the stored day (a file touched later, or an unreadable store, leaves the date at midnight).
+     */
+    static java.time.Instant created(Content c) {
+        java.util.Date d = c.getCreationDate();
+        if (d == null) {
+            return null;
+        }
+        java.time.Instant day = java.time.Instant.ofEpochMilli(d.getTime());
+        try {
+            com.hitorro.util.basefile.fs.BaseFile<?, ?> f = c.getContentFile();
+            if (f != null && f.exists()) {
+                java.time.Instant m = java.time.Instant.ofEpochMilli(f.getModifiedTime());
+                java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+                if (m.atZone(zone).toLocalDate().equals(day.atZone(zone).toLocalDate())) {
+                    return m;
+                }
+            }
+        } catch (RuntimeException e) {
+            // keep the date
+        }
+        return day;
     }
 }
