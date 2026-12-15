@@ -368,41 +368,51 @@ mvn clean install
 resource-first. Before, springdoc derived them from method names and numbered repeats (`create_3`, `list_4`), so adding
 a controller renamed existing operations. HTTP paths, verbs and payloads are unchanged.
 
-**Clients generated from 4.2.0 or 4.3.0 must regenerate once.** From now on the ids are a stable contract: a new
+**Clients generated from 4.2.0 or 4.3.0 must regenerate once (this ships as 4.4.0).** From now on the ids are a stable contract: a new
 endpoint must set `@Operation(operationId = "...")` (`OperationIdsTest` fails otherwise) and renaming one is a breaking
 change.
 
-| Endpoint (under `/api/v1`) | Old operationId | New operationId |
+| Endpoint (under `/api/v1`) | Old operationId (4.3.0) | New operationId |
 |---|---|---|
-| `GET /objects` | `list` | `listObjects` |
-| `POST /objects` | `create` | `createObject` |
-| `GET /objects/{guid}` | `get_1` | `getObject` |
-| `PATCH /objects/{guid}` | `patch` | `patchObject` |
-| `DELETE /objects/{guid}` | `delete` | `deleteObject` |
-| `GET /objects/{guid}/versions` | `list_1` | `listObjectVersions` |
-| `POST /objects/{guid}/versions` | `create_1` | `createObjectVersion` |
-| `POST /objects/{guid}/versions/checkout` | `checkout` | `checkoutObject` |
-| `POST /objects/{guid}/versions/checkin` | `checkinWithContent` | `checkinObject` |
-| `POST /objects/{guid}/versions/cancel-checkout` | `cancelCheckout` | `cancelObjectCheckout` |
-| `POST /objects/{guid}/versions/break-lock` | `breakLock` | `breakObjectLock` |
-| `GET /objects/{guid}/contents` | `list_2` | `listObjectContents` |
-| `POST /objects/{guid}/contents` | `upload` | `uploadObjectContent` |
+| `GET /acls` | `templates` | `listAcls` |
+| `POST /acls` | `create_4` | `createAcl` |
+| `POST /assemblies` | `create_3` | `createAssembly` |
+| `GET /assemblies/{a}/diff/{b}` | `diff` | `diffAssemblies` |
+| `GET /assemblies/{id}` | `get_2` | `getAssembly` |
+| `POST /assemblies/{id}/render` | `render` | `renderAssembly` |
 | `GET /contents/{id}` | `download` | `downloadContent` |
 | `GET /contents/{id}/renditions/{format}` | `rendition` | `getContentRendition` |
-| `GET /objects/{guid}/labels` | `list_3` | `listLabels` |
-| `PUT /objects/{guid}/labels/{label}` | `assign` | `assignLabel` |
-| `DELETE /objects/{guid}/labels/{label}` | `remove` | `removeLabel` |
-| `GET /objects/{guid}/audit` | `list_4` | `listAudit` |
-| `GET /acls` | `templates` | `listAcls` |
-| `POST /acls` | `create_3` | `createAcl` |
-| `GET /objects/{guid}/acl` | `get` | `getObjectAcl` |
-| `PUT /objects/{guid}/acl` | `set` | `setObjectAcl` |
 | `GET /folders` | `byPath` | `getFolderByPath` |
 | `POST /folders` | `create_2` | `createFolder` |
 | `GET /folders/{guid}/children` | `children` | `listFolderChildren` |
-| `POST /objects/{guid}/move` | `move` | `moveObject` |
+| `GET /objects` | `list` | `listObjects` |
+| `POST /objects` | `create` | `createObject` |
+| `DELETE /objects/{guid}` | `delete` | `deleteObject` |
+| `GET /objects/{guid}` | `get_1` | `getObject` |
+| `PATCH /objects/{guid}` | `patch` | `patchObject` |
+| `GET /objects/{guid}/acl` | `get` | `getObjectAcl` |
+| `PUT /objects/{guid}/acl` | `set` | `setObjectAcl` |
+| `GET /objects/{guid}/audit` | `list_5` | `listAudit` |
+| `DELETE /objects/{guid}/children` | `remove_1` | `removeChild` |
+| `GET /objects/{guid}/children` | `list_3` | `listChildren` |
+| `POST /objects/{guid}/children` | `add` | `addChild` |
+| `GET /objects/{guid}/contents` | `list_2` | `listObjectContents` |
+| `POST /objects/{guid}/contents` | `upload` | `uploadObjectContent` |
+| `GET /objects/{guid}/labels` | `list_4` | `listLabels` |
+| `DELETE /objects/{guid}/labels/{label}` | `remove` | `removeLabel` |
+| `PUT /objects/{guid}/labels/{label}` | `assign` | `assignLabel` |
+| `POST /objects/{guid}/lifecycle/demote` | `demote` | `demoteObject` |
+| `POST /objects/{guid}/lifecycle/promote` | `promote` | `promoteObject` |
 | `POST /objects/{guid}/link` | `link` | `linkObject` |
+| `POST /objects/{guid}/move` | `move` | `moveObject` |
+| `GET /objects/{guid}/structure` | `structure` | `getStructure` |
 | `POST /objects/{guid}/unlink` | `unlink` | `unlinkObject` |
+| `GET /objects/{guid}/versions` | `list_1` | `listObjectVersions` |
+| `POST /objects/{guid}/versions` | `create_1` | `createObjectVersion` |
+| `POST /objects/{guid}/versions/break-lock` | `breakLock` | `breakObjectLock` |
+| `POST /objects/{guid}/versions/cancel-checkout` | `cancelCheckout` | `cancelObjectCheckout` |
+| `POST /objects/{guid}/versions/checkin` | `checkinWithContent` | `checkinObject` |
+| `POST /objects/{guid}/versions/checkout` | `checkout` | `checkoutObject` |
 
 `POST /objects/{guid}/versions/checkin` has a JSON and a multipart variant. springdoc merges them into one operation
 and the spec shows the JSON one, `checkinObject` (the old spec showed it as `checkinWithContent`). The multipart method
