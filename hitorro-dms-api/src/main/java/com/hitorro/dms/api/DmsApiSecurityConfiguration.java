@@ -32,7 +32,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -68,15 +70,28 @@ public class DmsApiSecurityConfiguration {
     }
 
     /**
-     * The OpenAPI description ({@code /v3/api-docs/dms-v1}, also {@code .yaml}) is public by design: it describes the
-     * API and holds no data, and generating clients needs it before they have a token. A request that carries a bearer
-     * token is answered the same way; the token is not checked.
+     * Precedence of the public-spec chain: {@code Ordered.HIGHEST_PRECEDENCE + 10}, ahead of any application chain
+     * (Spring Boot's own default chain is at {@code SecurityProperties.BASIC_AUTH_ORDER}, {@code LOWEST_PRECEDENCE - 5}).
+     * It matches only the DMS group's spec URLs, so it takes nothing else from the application.
+     */
+    public static final int SpecChainOrder = Ordered.HIGHEST_PRECEDENCE + 10;
+
+    /**
+     * The OpenAPI description of the DMS group ({@code <springdoc.api-docs.path>/dms-v1}, default
+     * {@code /v3/api-docs/dms-v1}; also the {@code .yaml} forms) is public by design: it describes the API and holds
+     * no data, and generating clients needs it before they have a token. A request that carries a bearer token is
+     * answered the same way; the token is not checked. The chain runs at {@link #SpecChainOrder}, ahead of an
+     * application's own catch-all chain, and matches only those URLs.
      */
     @Bean
-    @Order(99)
-    public SecurityFilterChain dmsApiSpecSecurityFilterChain(HttpSecurity http) throws Exception {
+    @Order(SpecChainOrder)
+    public SecurityFilterChain dmsApiSpecSecurityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        String base = environment.getProperty("springdoc.api-docs.path", "/v3/api-docs");
+        if (base.length() > 1 && base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
         http
-                .securityMatcher("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/v3/api-docs.yaml/**")
+                .securityMatcher(base + "/dms-v1", base + "/dms-v1.yaml", base + ".yaml/dms-v1")
                 .csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a.anyRequest().permitAll());

@@ -463,8 +463,10 @@ starts a PostgreSQL Testcontainer; with neither it skips (`REQUIRE_TEST_DATABASE
 
 ## DMS API: OpenAPI spec
 
-The OpenAPI description of the DMS API is served at `GET /v3/api-docs/dms-v1` (JSON) and `GET /v3/api-docs.yaml/dms-v1`
-(YAML). There is no `/api/v1/openapi`. The spec is **public by design**: it describes the API and holds no data, and
+The OpenAPI description of the DMS API is served at `GET <springdoc.api-docs.path>/dms-v1` (JSON; default `/v3/api-docs/dms-v1`, with
+`springdoc.api-docs.path: /api-docs` it is `/api-docs/dms-v1`) and `GET <springdoc.api-docs.path>.yaml/dms-v1` (YAML).
+The public-spec security chain follows that property and runs ahead of the application's own chains (order
+`Ordered.HIGHEST_PRECEDENCE + 10`), matching only those URLs. There is no `/api/v1/openapi`. The spec is **public by design**: it describes the API and holds no data, and
 clients need it to generate code before they have a token, so it is readable without credentials. A request that sends
 a DMS API token (or OIDC JWT) as a bearer token gets the same 200. Everything under `/api/v1/**` still requires a token.
 A copy is committed as `hitorro-dms-api/openapi/dms-v1.yaml`.
