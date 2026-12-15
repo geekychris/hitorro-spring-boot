@@ -57,7 +57,7 @@ import java.util.Map;
 public class VersionsController {
 
     @GetMapping
-    @Operation(summary = "List the versions of an object", description = "Every version the caller can see, oldest first, including branches.")
+    @Operation(operationId = "listObjectVersions", summary = "List the versions of an object", description = "Every version the caller can see, oldest first, including branches.")
     public List<ObjectDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject any = ObjectAccess.find(session, guid);
@@ -74,7 +74,7 @@ public class VersionsController {
     }
 
     @PostMapping
-    @Operation(summary = "Make a new version", description = "major and minor extend the newest version (409 when the object is not at its head); "
+    @Operation(operationId = "createObjectVersion", summary = "Make a new version", description = "major and minor extend the newest version (409 when the object is not at its head); "
             + "branch starts a side line from this version.")
     public ResponseEntity<ObjectDto> create(@PathVariable String guid, @RequestBody CreateVersionRequest body, HttpServletRequest request) {
         if (body == null || body.kind() == null) {
@@ -118,7 +118,7 @@ public class VersionsController {
     }
 
     @PostMapping("/checkout")
-    @Operation(summary = "Check out", description = "Locks the current version for the caller (423 when somebody else holds it).")
+    @Operation(operationId = "checkoutObject", summary = "Check out", description = "Locks the current version for the caller (423 when somebody else holds it).")
     public ObjectDto checkout(@PathVariable String guid, @RequestBody(required = false) Dtos.CheckoutRequest body, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -132,7 +132,7 @@ public class VersionsController {
     }
 
     @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Check in (no new content)", description = "Makes one new version (major or minor) or keeps the same one, moves CURRENT and releases the lock.")
+    @Operation(operationId = "checkinObject", summary = "Check in (no new content)", description = "Makes one new version (major or minor) or keeps the same one, moves CURRENT and releases the lock.")
     public ResponseEntity<ObjectDto> checkin(@PathVariable String guid, @RequestBody Dtos.CheckinRequest body, HttpServletRequest request)
             throws SystemVersionException {
         if (body == null || body.kind() == null) {
@@ -142,7 +142,7 @@ public class VersionsController {
     }
 
     @PostMapping(value = "/checkin", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Check in with new content", description = "multipart/form-data: the part kind (major, minor or same), "
+    @Operation(operationId = "checkinObjectWithContent", summary = "Check in with new content", description = "multipart/form-data: the part kind (major, minor or same), "
             + "optionally keepLock (true/false) and the new file in the part named file. The file is stored on the version the "
             + "check-in makes (a file of the same name is replaced); exactly one version is created for major and minor.")
     public ResponseEntity<ObjectDto> checkinWithContent(@PathVariable String guid, HttpServletRequest request)
@@ -185,7 +185,7 @@ public class VersionsController {
     }
 
     @PostMapping("/cancel-checkout")
-    @Operation(summary = "Cancel a check-out", description = "Releases the lock without making a version; only the lock owner can.")
+    @Operation(operationId = "cancelObjectCheckout", summary = "Cancel a check-out", description = "Releases the lock without making a version; only the lock owner can.")
     public ObjectDto cancelCheckout(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -195,7 +195,7 @@ public class VersionsController {
     }
 
     @PostMapping("/break-lock")
-    @Operation(summary = "Break a check-out (administrators)")
+    @Operation(operationId = "breakObjectLock", summary = "Break a check-out (administrators)")
     public ObjectDto breakLock(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);

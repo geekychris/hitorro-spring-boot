@@ -51,7 +51,7 @@ import java.util.List;
 public class LabelsController {
 
     @GetMapping
-    @Operation(summary = "The labels of the tree this object is in", description = "Includes CURRENT and LATEST, which cannot be changed.")
+    @Operation(operationId = "listLabels", summary = "The labels of the tree this object is in", description = "Includes CURRENT and LATEST, which cannot be changed.")
     public List<LabelDto> list(@PathVariable String guid, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -69,7 +69,7 @@ public class LabelsController {
     }
 
     @PutMapping("/{label}")
-    @Operation(summary = "Put a label on a version", description = "The version is the guid in the path; an existing label of that name moves here. 403 below VERSION access; 400 for CURRENT and LATEST.")
+    @Operation(operationId = "assignLabel", summary = "Put a label on a version", description = "The version is the guid in the path; an existing label of that name moves here. 403 below VERSION access; 400 for CURRENT and LATEST.")
     public ResponseEntity<LabelDto> assign(@PathVariable String guid, @PathVariable String label, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);
@@ -83,7 +83,7 @@ public class LabelsController {
     }
 
     @DeleteMapping("/{label}")
-    @Operation(summary = "Remove a label from this version")
+    @Operation(operationId = "removeLabel", summary = "Remove a label from this version")
     public ResponseEntity<Void> remove(@PathVariable String guid, @PathVariable String label, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
         VersionableObject o = ObjectAccess.find(session, guid);

@@ -53,7 +53,7 @@ public class FilingController {
     private static final String Responses403 = "Visible, but the caller lacks CHANGE_LOCATION or RELATE";
 
     @PostMapping("/move")
-    @Operation(summary = "Move an object", description = "from defaults to the primary folder. A moved primary folder keeps the other links. "
+    @Operation(operationId = "moveObject", summary = "Move an object", description = "from defaults to the primary folder. A moved primary folder keeps the other links. "
             + "A folder is moved with everything below it.", responses = {@ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403", description = Responses403),
             @ApiResponse(responseCode = "404"), @ApiResponse(responseCode = "409", description = "The name is taken at the target")})
@@ -83,7 +83,7 @@ public class FilingController {
     }
 
     @PostMapping("/link")
-    @Operation(summary = "Link an object into a folder (multi-filing)", responses = {@ApiResponse(responseCode = "200"),
+    @Operation(operationId = "linkObject", summary = "Link an object into a folder (multi-filing)", responses = {@ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403", description = Responses403), @ApiResponse(responseCode = "404")})
     public LocationsDto link(@PathVariable String guid, @RequestBody FolderRef body, HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
@@ -100,7 +100,7 @@ public class FilingController {
     }
 
     @PostMapping("/unlink")
-    @Operation(summary = "Remove a link", description = "The primary folder cannot be unlinked (400): move the object instead.",
+    @Operation(operationId = "unlinkObject", summary = "Remove a link", description = "The primary folder cannot be unlinked (400): move the object instead.",
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "400"),
                     @ApiResponse(responseCode = "403", description = Responses403), @ApiResponse(responseCode = "404")})
     public LocationsDto unlink(@PathVariable String guid, @RequestBody FolderRef body, HttpServletRequest request) {

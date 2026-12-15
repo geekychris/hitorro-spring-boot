@@ -168,6 +168,13 @@ A denied object looks like a missing one (null or 404), so existence does not le
 - User serialization is version 3 (no plaintext); v3 streams are readable only by 4.1.0+, v1/v2 still load.
 - `DMSSession` gains `setPrincipal/getPrincipal/getSecurityService`; with security off nothing changes.
 
+## Addendum: stable operationIds (HITORRO-86)
+
+Every REST endpoint sets an explicit `@Operation(operationId = "...")`, resource-first camelCase and unique across the
+API (`listObjectAcl`, `createLabel`). springdoc's inferred ids are numbered per method name and shift when a controller
+is added, which breaks generated clients. `OperationIdsTest` enforces it; renaming an id is a breaking change. The
+renames are listed in the README.
+
 ## Out of scope (later)
 
 Per-object ACLs, labels, check-out, folders as a tree and renditions in the API.

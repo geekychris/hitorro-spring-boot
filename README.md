@@ -362,6 +362,52 @@ cd hitorro-spring-boot
 mvn clean install
 ```
 
+## DMS API operationIds (breaking for generated clients)
+
+`hitorro-dms-api/openapi/dms-v1.yaml` now has an explicit, stable `operationId` on every operation, named
+resource-first. Before, springdoc derived them from method names and numbered repeats (`create_3`, `list_4`), so adding
+a controller renamed existing operations. HTTP paths, verbs and payloads are unchanged.
+
+**Clients generated from 4.2.0 or 4.3.0 must regenerate once.** From now on the ids are a stable contract: a new
+endpoint must set `@Operation(operationId = "...")` (`OperationIdsTest` fails otherwise) and renaming one is a breaking
+change.
+
+| Endpoint (under `/api/v1`) | Old operationId | New operationId |
+|---|---|---|
+| `GET /objects` | `list` | `listObjects` |
+| `POST /objects` | `create` | `createObject` |
+| `GET /objects/{guid}` | `get_1` | `getObject` |
+| `PATCH /objects/{guid}` | `patch` | `patchObject` |
+| `DELETE /objects/{guid}` | `delete` | `deleteObject` |
+| `GET /objects/{guid}/versions` | `list_1` | `listObjectVersions` |
+| `POST /objects/{guid}/versions` | `create_1` | `createObjectVersion` |
+| `POST /objects/{guid}/versions/checkout` | `checkout` | `checkoutObject` |
+| `POST /objects/{guid}/versions/checkin` | `checkinWithContent` | `checkinObject` |
+| `POST /objects/{guid}/versions/cancel-checkout` | `cancelCheckout` | `cancelObjectCheckout` |
+| `POST /objects/{guid}/versions/break-lock` | `breakLock` | `breakObjectLock` |
+| `GET /objects/{guid}/contents` | `list_2` | `listObjectContents` |
+| `POST /objects/{guid}/contents` | `upload` | `uploadObjectContent` |
+| `GET /contents/{id}` | `download` | `downloadContent` |
+| `GET /contents/{id}/renditions/{format}` | `rendition` | `getContentRendition` |
+| `GET /objects/{guid}/labels` | `list_3` | `listLabels` |
+| `PUT /objects/{guid}/labels/{label}` | `assign` | `assignLabel` |
+| `DELETE /objects/{guid}/labels/{label}` | `remove` | `removeLabel` |
+| `GET /objects/{guid}/audit` | `list_4` | `listAudit` |
+| `GET /acls` | `templates` | `listAcls` |
+| `POST /acls` | `create_3` | `createAcl` |
+| `GET /objects/{guid}/acl` | `get` | `getObjectAcl` |
+| `PUT /objects/{guid}/acl` | `set` | `setObjectAcl` |
+| `GET /folders` | `byPath` | `getFolderByPath` |
+| `POST /folders` | `create_2` | `createFolder` |
+| `GET /folders/{guid}/children` | `children` | `listFolderChildren` |
+| `POST /objects/{guid}/move` | `move` | `moveObject` |
+| `POST /objects/{guid}/link` | `link` | `linkObject` |
+| `POST /objects/{guid}/unlink` | `unlink` | `unlinkObject` |
+
+`POST /objects/{guid}/versions/checkin` has a JSON and a multipart variant. springdoc merges them into one operation
+and the spec shows the JSON one, `checkinObject` (the old spec showed it as `checkinWithContent`). The multipart method
+declares `checkinObjectWithContent`, which does not reach the spec until the merge is fixed separately.
+
 ## Compatibility
 
 | Hitorro Version | Spring Boot Version | Java Version |

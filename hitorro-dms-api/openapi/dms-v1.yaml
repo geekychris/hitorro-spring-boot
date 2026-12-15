@@ -18,7 +18,7 @@ paths:
       summary: Put a label on a version
       description: The version is the guid in the path; an existing label of that
         name moves here. 403 below VERSION access; 400 for CURRENT and LATEST.
-      operationId: assign
+      operationId: assignLabel
       parameters:
       - name: guid
         in: path
@@ -45,7 +45,7 @@ paths:
       tags:
       - labels
       summary: Remove a label from this version
-      operationId: remove
+      operationId: removeLabel
       parameters:
       - name: guid
         in: path
@@ -70,7 +70,7 @@ paths:
       - acls
       summary: The ACL of an object
       description: 404 when the object follows the realm rule and has none.
-      operationId: get
+      operationId: getObjectAcl
       parameters:
       - name: guid
         in: path
@@ -93,7 +93,7 @@ paths:
       - acls
       summary: Set the ACL of an object
       description: By name; needs the change-permission permit (403 otherwise).
-      operationId: set
+      operationId: setObjectAcl
       parameters:
       - name: guid
         in: path
@@ -124,7 +124,7 @@ paths:
       summary: List objects
       description: "Newest versions only; ordered by creation. q is a case-insensitive\
         \ substring of the title, name or note."
-      operationId: list
+      operationId: listObjects
       parameters:
       - name: type
         in: query
@@ -174,7 +174,7 @@ paths:
       tags:
       - objects
       summary: Create an object
-      operationId: create
+      operationId: createObject
       requestBody:
         content:
           application/json:
@@ -198,7 +198,7 @@ paths:
       - versions
       summary: List the versions of an object
       description: "Every version the caller can see, oldest first, including branches."
-      operationId: list_1
+      operationId: listObjectVersions
       parameters:
       - name: guid
         in: path
@@ -224,7 +224,7 @@ paths:
       summary: Make a new version
       description: major and minor extend the newest version (409 when the object
         is not at its head); branch starts a side line from this version.
-      operationId: create_1
+      operationId: createObjectVersion
       parameters:
       - name: guid
         in: path
@@ -255,7 +255,7 @@ paths:
       summary: Check out
       description: Locks the current version for the caller (423 when somebody else
         holds it).
-      operationId: checkout
+      operationId: checkoutObject
       parameters:
       - name: guid
         in: path
@@ -285,7 +285,7 @@ paths:
       summary: Check in (no new content)
       description: "Makes one new version (major or minor) or keeps the same one,\
         \ moves CURRENT and releases the lock."
-      operationId: checkinWithContent
+      operationId: checkinObject
       parameters:
       - name: guid
         in: path
@@ -316,7 +316,7 @@ paths:
       summary: Cancel a check-out
       description: Releases the lock without making a version; only the lock owner
         can.
-      operationId: cancelCheckout
+      operationId: cancelObjectCheckout
       parameters:
       - name: guid
         in: path
@@ -339,7 +339,7 @@ paths:
       tags:
       - versions
       summary: Break a check-out (administrators)
-      operationId: breakLock
+      operationId: breakObjectLock
       parameters:
       - name: guid
         in: path
@@ -363,7 +363,7 @@ paths:
       - folders
       summary: Remove a link
       description: "The primary folder cannot be unlinked (400): move the object instead."
-      operationId: unlink
+      operationId: unlinkObject
       parameters:
       - name: guid
         in: path
@@ -410,7 +410,7 @@ paths:
       summary: Move an object
       description: from defaults to the primary folder. A moved primary folder keeps
         the other links. A folder is moved with everything below it.
-      operationId: move
+      operationId: moveObject
       parameters:
       - name: guid
         in: path
@@ -461,7 +461,7 @@ paths:
       tags:
       - folders
       summary: Link an object into a folder (multi-filing)
-      operationId: link
+      operationId: linkObject
       parameters:
       - name: guid
         in: path
@@ -506,7 +506,7 @@ paths:
       tags:
       - contents
       summary: List the files of an object
-      operationId: list_2
+      operationId: listObjectContents
       parameters:
       - name: guid
         in: path
@@ -532,7 +532,7 @@ paths:
       summary: Upload a file
       description: multipart/form-data with the file in the part named file; the part
         is streamed into the store. A file of the same name replaces the earlier one.
-      operationId: upload
+      operationId: uploadObjectContent
       parameters:
       - name: guid
         in: path
@@ -555,7 +555,7 @@ paths:
       tags:
       - folders
       summary: Find a folder by path
-      operationId: byPath
+      operationId: getFolderByPath
       parameters:
       - name: path
         in: query
@@ -594,7 +594,7 @@ paths:
         \ is returned (201 when something was created is not distinguished: the answer\
         \ is always 201 with the folder). With parent and name, one folder is created\
         \ in the parent. A cabinet (no parent) needs an administrator."
-      operationId: create_2
+      operationId: createFolder
       requestBody:
         content:
           application/json:
@@ -639,7 +639,7 @@ paths:
       tags:
       - acls
       summary: List the ACL templates
-      operationId: templates
+      operationId: listAcls
       responses:
         "200":
           description: OK
@@ -660,7 +660,7 @@ paths:
       description: "Entries name accessor user, role, owner or world and a level;\
         \ only administrators create templates (403 otherwise). 409 when the name\
         \ is taken."
-      operationId: create_3
+      operationId: createAcl
       requestBody:
         content:
           application/json:
@@ -683,7 +683,7 @@ paths:
       tags:
       - objects
       summary: Get an object
-      operationId: get_1
+      operationId: getObject
       parameters:
       - name: guid
         in: path
@@ -711,7 +711,7 @@ paths:
       tags:
       - objects
       summary: Delete an object
-      operationId: delete
+      operationId: deleteObject
       parameters:
       - name: guid
         in: path
@@ -732,7 +732,7 @@ paths:
       - objects
       summary: Change an object
       description: Fields that are left out are not changed.
-      operationId: patch
+      operationId: patchObject
       parameters:
       - name: guid
         in: path
@@ -772,7 +772,7 @@ paths:
       - labels
       summary: The labels of the tree this object is in
       description: "Includes CURRENT and LATEST, which cannot be changed."
-      operationId: list_3
+      operationId: listLabels
       parameters:
       - name: guid
         in: path
@@ -798,7 +798,7 @@ paths:
       - audit
       summary: The audit trail of an object
       description: Oldest first. 403 without the view_audit permission.
-      operationId: list_4
+      operationId: listAudit
       parameters:
       - name: guid
         in: path
@@ -825,7 +825,7 @@ paths:
       summary: List a folder
       description: "Subfolders first (by name), then the other objects, newest first.\
         \ Only what the caller may browse is listed or counted."
-      operationId: children
+      operationId: listFolderChildren
       parameters:
       - name: guid
         in: path
@@ -865,7 +865,7 @@ paths:
       summary: Download a file
       description: "Supports a single byte range (Range: bytes=0-99): 206, or 416\
         \ when it is outside the file."
-      operationId: download
+      operationId: downloadContent
       parameters:
       - name: id
         in: path
@@ -888,7 +888,7 @@ paths:
       description: "200 with the bytes when the rendition is ready. Otherwise 202\
         \ (queued, ask again; Retry-After says when) or 422 when it cannot be made.\
         \ 404 for an unknown or unreadable file, and for a format that is unknown."
-      operationId: rendition
+      operationId: getContentRendition
       parameters:
       - name: id
         in: path
