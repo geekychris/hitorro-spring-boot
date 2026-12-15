@@ -42,7 +42,7 @@ public final class ApiFixture {
             Post.class, Forum.class, Category.class, SubjectArea.class, Reference.class,
             RenditionDescriptor.class, PersistedSerializedObject.class, Client.class, ExtractedRelation.class,
             ContentType.class, User.class, Role.class, Permission.class, Store.class, Extension.class,
-            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
+            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class, Assembly.class,
     };
 
     /** The phase 2 entities (ACLs, labels, audit) are mapped but are not DMS types, so the type manager does not get them. */
@@ -50,7 +50,11 @@ public final class ApiFixture {
 
     private static Class<?>[] withSupport() {
         Class<?>[] extra = {com.hitorro.base.objects.Acl.class, com.hitorro.base.objects.AclEntry.class,
-                com.hitorro.base.objects.VersionLabel.class, com.hitorro.base.objects.AuditEvent.class};
+                com.hitorro.base.objects.VersionLabel.class, com.hitorro.base.objects.AuditEvent.class,
+                com.hitorro.base.objects.Format.class, com.hitorro.base.objects.RenditionPolicy.class,
+                com.hitorro.base.objects.FolderMigrationLog.class, com.hitorro.base.objects.Containment.class,
+                com.hitorro.base.objects.AssemblyNode.class, com.hitorro.base.objects.Lifecycle.class,
+                com.hitorro.base.objects.LifecycleState.class};
         Class<?>[] all = java.util.Arrays.copyOf(ENTITIES, ENTITIES.length + extra.length);
         System.arraycopy(extra, 0, all, ENTITIES.length, extra.length);
         return all;
@@ -95,6 +99,10 @@ public final class ApiFixture {
         octet.setMimeType("application/octet-stream");
         octet.setGuid(guid(octet));
         s.persist(octet);
+        ContentType json = new ContentType();
+        json.setMimeType("application/json");
+        json.setGuid(guid(json));
+        s.persist(json);
         s.commit();
         s.close();
 

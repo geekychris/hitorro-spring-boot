@@ -46,6 +46,8 @@ import org.springframework.context.annotation.Import;
 @EnableConfigurationProperties(DmsApiProperties.class)
 @Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, com.hitorro.dms.api.v1.AclController.class,
         com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
+        com.hitorro.dms.api.v1.ChildrenController.class, com.hitorro.dms.api.v1.StructureController.class,
+        com.hitorro.dms.api.v1.AssembliesController.class, com.hitorro.dms.api.v1.LifecycleController.class,
         ApiExceptionHandler.class})
 public class DmsApiAutoConfiguration {
 
