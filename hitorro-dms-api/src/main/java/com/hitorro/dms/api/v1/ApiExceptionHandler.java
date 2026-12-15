@@ -73,6 +73,20 @@ public class ApiExceptionHandler {
         return reply(HttpStatus.CONFLICT, "conflict", e.getMessage());
     }
 
+    /** A structure that would contain itself, a delete of something an assembly or a fixed binding needs, a refused promotion. */
+    @ExceptionHandler({com.hitorro.basedms.containment.ContainmentCycleException.class,
+            com.hitorro.basedms.assembly.VersionReferencedException.class,
+            com.hitorro.basedms.lifecycle.LifecycleBlockedException.class})
+    ResponseEntity<ErrorDto> blocked(RuntimeException e) {
+        return reply(HttpStatus.CONFLICT, "conflict", e.getMessage());
+    }
+
+    /** A snapshot or a render needs access to every node: a count, never a name. */
+    @ExceptionHandler(com.hitorro.basedms.assembly.AssemblyIncompleteException.class)
+    ResponseEntity<ErrorDto> incomplete(com.hitorro.basedms.assembly.AssemblyIncompleteException e) {
+        return reply(HttpStatus.FORBIDDEN, "forbidden", e.getMessage());
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorDto> tooLarge() {
         return reply(HttpStatus.CONTENT_TOO_LARGE, "too_large", "The upload is too large");

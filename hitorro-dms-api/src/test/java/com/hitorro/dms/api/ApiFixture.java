@@ -42,7 +42,7 @@ public final class ApiFixture {
             Post.class, Forum.class, Category.class, SubjectArea.class, Reference.class,
             RenditionDescriptor.class, PersistedSerializedObject.class, Client.class, ExtractedRelation.class,
             ContentType.class, User.class, Role.class, Permission.class, Store.class, Extension.class,
-            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
+            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class, Assembly.class,
     };
 
     /** What Hibernate maps: the typed entities and the plain support tables (ACLs, audit, formats, policies). */
@@ -88,6 +88,10 @@ public final class ApiFixture {
         octet.setMimeType("application/octet-stream");
         octet.setGuid(guid(octet));
         s.persist(octet);
+        ContentType json = new ContentType();
+        json.setMimeType("application/json");
+        json.setGuid(guid(json));
+        s.persist(json);
         s.commit();
         s.close();
 
