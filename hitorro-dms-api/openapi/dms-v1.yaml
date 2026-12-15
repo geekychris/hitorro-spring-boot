@@ -501,6 +501,83 @@ paths:
                 $ref: "#/components/schemas/LocationsDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/lifecycle/promote:
+    post:
+      tags:
+      - lifecycle
+      summary: Promote to a later state
+      description: "Checks the entry criteria of the state (409 with the reason when\
+        \ they are not met), sets its label and ACL."
+      operationId: promote
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LifecycleMoveRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LifecycleDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LifecycleDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LifecycleDto"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LifecycleDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/lifecycle/demote:
+    post:
+      tags:
+      - lifecycle
+      summary: Demote to an earlier state
+      description: Takes back the label of the state that is left.
+      operationId: demote
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LifecycleMoveRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LifecycleDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/objects/{guid}/contents:
     get:
       tags:
@@ -546,6 +623,99 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ContentDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/children:
+    get:
+      tags:
+      - structure
+      summary: "The children of a version, in order"
+      description: "Resolved one level down. A child the caller cannot browse is a\
+        \ hidden node: its place, nothing else."
+      operationId: list_3
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: "#/components/schemas/HiddenNodeDto"
+                  - $ref: "#/components/schemas/StructureNodeDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - structure
+      summary: Add a child
+      operationId: add
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddChildRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "409":
+          description: The child's structure contains the parent
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "403":
+          description: Needs VERSION on the parent and RELATE on the child
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+    delete:
+      tags:
+      - structure
+      summary: Remove a child (the child itself stays)
+      operationId: remove_1
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: containmentId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
@@ -634,6 +804,88 @@ paths:
                 $ref: "#/components/schemas/FolderDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/assemblies:
+    post:
+      tags:
+      - assemblies
+      summary: Take a snapshot
+      description: Needs READ on the root and BROWSE on every node (403 with a count
+        otherwise). 409 when a node cannot be resolved.
+      operationId: create_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAssemblyRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyDto"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/assemblies/{id}/render:
+    post:
+      tags:
+      - assemblies
+      summary: Render the assembly to one PDF with a bookmark per node
+      description: Only format=pdf. 202 while it is being made; asking again returns
+        the finished one. Needs READ on every node (403 with a count otherwise).
+      operationId: render
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          default: pdf
+      responses:
+        "200":
+          description: Ready
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyRenderStatusDto"
+        "202":
+          description: Queued or running
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyRenderStatusDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyRenderStatusDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyRenderStatusDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/acls:
     get:
       tags:
@@ -660,7 +912,7 @@ paths:
       description: "Entries name accessor user, role, owner or world and a level;\
         \ only administrators create templates (403 otherwise). 409 when the name\
         \ is taken."
-      operationId: create_3
+      operationId: create_4
       requestBody:
         content:
           application/json:
@@ -766,13 +1018,53 @@ paths:
                 $ref: "#/components/schemas/ObjectDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/structure:
+    get:
+      tags:
+      - structure
+      summary: "The structure below a version, resolved"
+      description: "label: the label rows without a binding resolve with (CURRENT\
+        \ when omitted). depth: 1 to 20, default 10. A node the caller cannot browse\
+        \ is a hidden node (its place only); BROWSE gives metadata without content."
+      operationId: structure
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: label
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: depth
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/HiddenNodeDto"
+                - $ref: "#/components/schemas/StructureNodeDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/objects/{guid}/labels:
     get:
       tags:
       - labels
       summary: The labels of the tree this object is in
       description: "Includes CURRENT and LATEST, which cannot be changed."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - name: guid
         in: path
@@ -798,7 +1090,7 @@ paths:
       - audit
       summary: The audit trail of an object
       description: Oldest first. 403 without the view_audit permission.
-      operationId: list_4
+      operationId: list_5
       parameters:
       - name: guid
         in: path
@@ -932,6 +1224,61 @@ paths:
             '*/*':
               schema:
                 type: object
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/assemblies/{id}:
+    get:
+      tags:
+      - assemblies
+      summary: An assembly and its tree
+      description: "{id} is the guid of the assembly. Every node is judged by the\
+        \ caller's access now."
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssemblyDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/assemblies/{a}/diff/{b}:
+    get:
+      tags:
+      - assemblies
+      summary: What changed from assembly a to assembly b
+      description: "Added, removed, moved and changed nodes, keyed by node key and\
+        \ the child's tree."
+      operationId: diff
+      parameters:
+      - name: a
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: b
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DiffDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
