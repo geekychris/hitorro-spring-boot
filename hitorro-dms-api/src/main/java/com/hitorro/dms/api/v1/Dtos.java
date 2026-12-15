@@ -159,4 +159,87 @@ public final class Dtos {
     @Schema(description = "The state of a rendition that is not ready")
     public record RenditionStatusDto(String status, String format, String modifier) {
     }
+
+    // ---- phase 4: virtual documents, assemblies, lifecycles
+
+    @Schema(description = "Add a child to a virtual document (a version of the parent)")
+    public record AddChildRequest(
+            @Schema(description = "guid of any version of the child", requiredMode = Schema.RequiredMode.REQUIRED) String childGuid,
+            @Schema(description = "first, last (the default), after:<containmentId> or an order number") String position,
+            @Schema(description = "bind to a label of the child (late); at most one of bindingLabel and boundVersionGuid") String bindingLabel,
+            @Schema(description = "bind to this version of the child (early)") String boundVersionGuid,
+            @Schema(description = "the child's own structure resolves with this row's label") Boolean useNodeLabel,
+            @Schema(description = "display name of the node") String nodeName) {
+    }
+
+    @Schema(description = "A node of a structure: resolved, unresolved or truncated. A node the caller cannot browse is a HiddenNodeDto instead.")
+    public sealed interface NodeDto permits StructureNodeDto, HiddenNodeDto {
+    }
+
+    @Schema(description = "A node the caller may browse")
+    public record StructureNodeDto(
+            @Schema(description = "e.g. /1000/2000; empty for the root") String path,
+            Long containmentId,
+            int orderNo,
+            @Schema(description = "resolved or unresolved") String state,
+            @Schema(description = "guid of the resolved version; null when unresolved") String guid,
+            @Schema(description = "guid of the child's tree") String canonicalGuid,
+            String title,
+            String versionLabel,
+            String nodeName,
+            @Schema(description = "why an unresolved node is unresolved") String reason,
+            @Schema(description = "false at BROWSE only: the metadata may be shown, the content may not be read") boolean contentAvailable,
+            @Schema(description = "true when the structure below was not walked because of the depth limit") boolean truncated,
+            List<NodeDto> children) implements NodeDto {
+    }
+
+    @Schema(description = "A node the caller may not browse: its place in the order and nothing else")
+    public record HiddenNodeDto(String path, Long containmentId, int orderNo, String state) implements NodeDto {
+    }
+
+    @Schema(description = "A containment row as the editor of the parent sees it")
+    public record ChildDto(Long containmentId, int orderNo, String childCanonicalGuid, String bindingLabel, String boundVersionGuid,
+                           boolean useNodeLabel, String nodeName) {
+    }
+
+    @Schema(description = "Take a snapshot of a virtual document")
+    public record CreateAssemblyRequest(
+            @Schema(description = "guid of the version whose structure is frozen", requiredMode = Schema.RequiredMode.REQUIRED) String rootGuid,
+            @Schema(description = "the label rows without a binding resolve with; CURRENT when omitted") String label,
+            String name,
+            @Schema(description = "folder to file the assembly in, e.g. /Releases") String folderPath) {
+    }
+
+    @Schema(description = "An assembly and its frozen tree, as the caller may see it")
+    public record AssemblyDto(String guid, String name, String rootGuid, String label, String createdBy, Instant createdAt,
+                              boolean frozen, NodeDto root) {
+    }
+
+    public sealed interface DiffNode permits DiffEntryDto, HiddenDiffEntryDto {
+    }
+
+    @Schema(description = "One node of a diff")
+    public record DiffEntryDto(String nodeKey, String canonicalGuid, Long containmentIdA, Long containmentIdB, String pathA, String pathB,
+                               String versionA, String versionB, String versionLabelA, String versionLabelB) implements DiffNode {
+    }
+
+    @Schema(description = "A diff node the caller may not browse")
+    public record HiddenDiffEntryDto(String nodeKey, boolean hidden, Long containmentIdA, Long containmentIdB, String pathA, String pathB) implements DiffNode {
+    }
+
+    @Schema(description = "What differs between two assemblies; entries are DiffEntryDto, or HiddenDiffEntryDto for a node the caller cannot browse")
+    public record DiffDto(List<DiffNode> added, List<DiffNode> removed, List<DiffNode> moved, List<DiffNode> changed) {
+    }
+
+    @Schema(description = "The state of a rendition")
+    public record AssemblyRenderStatusDto(@Schema(description = "ready, pending or failed") String status, Long contentId, String error) {
+    }
+
+    @Schema(description = "Move an object to another state of its lifecycle")
+    public record LifecycleMoveRequest(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String toState) {
+    }
+
+    @Schema(description = "The lifecycle an object follows and its state")
+    public record LifecycleDto(String guid, String lifecycle, String state, List<String> labels) {
+    }
 }

@@ -42,12 +42,15 @@ public final class ApiFixture {
             Post.class, Forum.class, Category.class, SubjectArea.class, Reference.class,
             RenditionDescriptor.class, PersistedSerializedObject.class, Client.class, ExtractedRelation.class,
             ContentType.class, User.class, Role.class, Permission.class, Store.class, Extension.class,
-            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class,
+            DomainInfo.class, NamedLongEntry.class, RssFeedIn.class, ScheduledJob.class, ApiToken.class, Assembly.class,
     };
 
-    /** What Hibernate maps: the typed entities and the plain support tables (ACLs, audit, formats, policies). */
-    public static final Class<?>[] PERSISTED = java.util.stream.Stream.concat(java.util.Arrays.stream(ENTITIES),
-            java.util.Arrays.stream(com.hitorro.basedms.db.SupportEntities.ALL)).toArray(Class<?>[]::new);
+    /** What Hibernate maps: the typed entities, the plain support tables (ACLs, audit, formats, policies) and the phase 4 tables. */
+    public static final Class<?>[] PERSISTED = java.util.stream.Stream.of(java.util.Arrays.stream(ENTITIES),
+            java.util.Arrays.stream(com.hitorro.basedms.db.SupportEntities.ALL),
+            java.util.stream.Stream.of(com.hitorro.base.objects.Containment.class, com.hitorro.base.objects.AssemblyNode.class,
+                    com.hitorro.base.objects.Lifecycle.class, com.hitorro.base.objects.LifecycleState.class))
+            .flatMap(s -> s).distinct().toArray(Class<?>[]::new);
 
     public SessionFactory sessionFactory;
     public final DmsSessions sessions = new DmsSessions(ApiTestSessions::open);
@@ -88,6 +91,10 @@ public final class ApiFixture {
         octet.setMimeType("application/octet-stream");
         octet.setGuid(guid(octet));
         s.persist(octet);
+        ContentType json = new ContentType();
+        json.setMimeType("application/json");
+        json.setGuid(guid(json));
+        s.persist(json);
         s.commit();
         s.close();
 
