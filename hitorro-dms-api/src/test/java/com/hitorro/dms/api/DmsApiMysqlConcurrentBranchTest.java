@@ -68,9 +68,20 @@ class DmsApiMysqlConcurrentBranchTest {
 
     @AfterAll
     void close() {
-        fixture.close();
-        pool.close();
-        mysql.stop();
+        // stop the container even when setup failed part way (fixture.close() throws if the fixture never opened)
+        try {
+            fixture.close();
+        } finally {
+            try {
+                if (pool != null) {
+                    pool.close();
+                }
+            } finally {
+                if (mysql != null) {
+                    mysql.stop();
+                }
+            }
+        }
     }
 
     @Test
@@ -108,13 +119,13 @@ class DmsApiMysqlConcurrentBranchTest {
             }
             go.countDown();
             java.util.Set<String> labels = new java.util.HashSet<>();
-            java.util.Set<Long> ids = new java.util.HashSet<>();
+            java.util.Set<String> guids = new java.util.HashSet<>();
             for (Future<String> f : results) {
                 JsonNode v = JSON.readTree(f.get());
                 labels.add(v.get("versionLabel").asString());
-                ids.add(v.get("id").asLong());
+                guids.add(v.get("guid").asString());
             }
-            assertEquals(n, ids.size(), "each branch is its own version");
+            assertEquals(n, guids.size(), "each branch is its own version");
             assertEquals(n, labels.size(), "each branch has a distinct number: " + labels);
             assertNotEquals(0, labels.size());
         } finally {
