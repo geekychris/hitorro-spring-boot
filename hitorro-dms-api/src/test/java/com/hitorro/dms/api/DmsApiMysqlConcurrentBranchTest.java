@@ -43,6 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 class DmsApiMysqlConcurrentBranchTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private MySQLContainer mysql;
+    private HikariDataSource pool;
     private final ApiFixture fixture = new ApiFixture();
     @Autowired
     WebApplicationContext context;
@@ -52,13 +53,23 @@ class DmsApiMysqlConcurrentBranchTest {
     void database() throws Exception {
         mysql = new MySQLContainer("mysql:8.4");
         mysql.start();
-        fixture.open(Files.createTempDirectory("dms-api-store"), mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword());
+        // the DMS runs on a Hikari pool Spring-style: only the post-processor sets its isolation
+        pool = new HikariDataSource();
+        pool.setJdbcUrl(mysql.getJdbcUrl());
+        pool.setUsername(mysql.getUsername());
+        pool.setPassword(mysql.getPassword());
+        pool.setMaximumPoolSize(8);
+        if (!Boolean.getBoolean("dms.test.skipIsolationDefault")) {
+            new DmsDataSourceIsolationPostProcessor().postProcessBeforeInitialization(pool, "dataSource");
+        }
+        fixture.open(Files.createTempDirectory("dms-api-store"), null, null, null, pool);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
     }
 
     @AfterAll
     void close() {
         fixture.close();
+        pool.close();
         mysql.stop();
     }
 

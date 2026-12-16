@@ -44,10 +44,26 @@ public final class ApiTestSessions {
 
     /** any JDBC database (the Testcontainers PostgreSQL variant of the API tests) as the DMS default factory */
     public static SessionFactory openJdbc(String url, String user, String password, Class<?>... entities) {
+        return build(null, url, user, password, entities);
+    }
+
+    /**
+     * A caller-owned DataSource (e.g. a Spring Hikari pool): Hibernate then does not own the connections, so its
+     * hibernate.connection.isolation does not apply, as in a Spring application.
+     */
+    public static SessionFactory openDataSource(javax.sql.DataSource ds, Class<?>... entities) {
+        return build(ds, null, null, null, entities);
+    }
+
+    private static SessionFactory build(javax.sql.DataSource ds, String url, String user, String password, Class<?>... entities) {
         Configuration cfg = new Configuration(new BootstrapServiceRegistryBuilder().applyIntegrator(new HTIntegrator()).build());
-        cfg.setProperty("hibernate.connection.url", url);
-        cfg.setProperty("hibernate.connection.username", user);
-        cfg.setProperty("hibernate.connection.password", password);
+        if (ds != null) {
+            cfg.getProperties().put("hibernate.connection.datasource", ds);
+        } else {
+            cfg.setProperty("hibernate.connection.url", url);
+            cfg.setProperty("hibernate.connection.username", user);
+            cfg.setProperty("hibernate.connection.password", password);
+        }
         cfg.setProperty("hibernate.hbm2ddl.auto", "create-only");
         cfg.setProperty("hibernate.hbm2ddl.halt_on_error", "true");
         for (Class<?> c : entities) {

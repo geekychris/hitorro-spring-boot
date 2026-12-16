@@ -487,4 +487,11 @@ enabled (`hitorro.dms.enabled`, the default) `DMSAutoConfiguration` registers a 
 `spring.datasource.hikari.transaction-isolation` is never overridden; PostgreSQL and H2 are left alone (they already
 default to READ COMMITTED). The change is logged once at INFO. With `hitorro.dms.enabled=false` nothing is changed.
 
-The MySQL Testcontainers test `DmsApiMysqlConcurrentBranchTest` (hitorro-dms-api) needs Docker and is skipped without it.
+**Scope:** the default applies to every `HikariDataSource` bean in the context, not only a DMS-specific one, so a second
+MySQL/MariaDB pool without an explicit level also gets READ COMMITTED. Pools configured through `dataSourceClassName` /
+`dataSourceProperties` (no `jdbcUrl`) are not touched; set `transaction-isolation` for those yourself.
+
+**Release note:** since this release, Spring apps on MySQL/MariaDB run DMS phase 2 at READ COMMITTED by default. Set
+`spring.datasource.hikari.transaction-isolation` to keep another level.
+
+The MySQL Testcontainers test `DmsApiMysqlConcurrentBranchTest` (hitorro-dms-api) needs Docker and is skipped without it. Its concurrency test builds the DMS on a Hikari pool that only the post-processor configures, so it fails without this change. Run it locally with Docker before merging: `mvn -pl hitorro-dms-api -am test -Dtest=DmsApiMysqlConcurrentBranchTest`.
