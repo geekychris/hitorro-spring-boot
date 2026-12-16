@@ -105,6 +105,20 @@ class FoldersApiTest {
     }
 
     @Test
+    void createUnderAParentReturnsTheFullPathLikeALaterGet() throws Exception {
+        JsonNode parent = mkdirs(fixture.adminToken, "/" + root);
+        JsonNode created = json(mvc.perform(post("/api/v1/folders").header("Authorization", bearer(fixture.adminToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"parent\":\"" + parent.get("guid").asString() + "\",\"name\":\"Demo-1\"}"))
+                .andExpect(status().isCreated()).andReturn());
+        String returned = created.get("path").asString();
+        assertEquals(p("/Demo-1"), returned);
+        JsonNode got = json(mvc.perform(get("/api/v1/folders").param("path", returned).header("Authorization", bearer(fixture.adminToken)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(returned, got.get("path").asString());
+    }
+
+    @Test
     void anAdministratorMakesAPathAndFindsItCaseInsensitively() throws Exception {
         JsonNode c = mkdirs(fixture.adminToken, p("/A/B/C"));
         assertEquals(p("/A/B/C"), c.get("path").asString());
