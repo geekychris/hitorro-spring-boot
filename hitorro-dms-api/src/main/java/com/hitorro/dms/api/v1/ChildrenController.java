@@ -34,6 +34,8 @@ import com.hitorro.dms.api.v1.ApiExceptions.NotFoundException;
 import com.hitorro.dms.api.v1.Dtos.AddChildRequest;
 import com.hitorro.dms.api.v1.Dtos.ChildDto;
 import com.hitorro.dms.api.v1.Dtos.NodeDto;
+import com.hitorro.dms.api.v1.Dtos.ReorderChildrenRequest;
+import com.hitorro.dms.api.v1.Dtos.UpdateChildRequest;
 import com.hitorro.dms.api.web.DmsSessionFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -44,6 +46,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -86,14 +90,7 @@ public class ChildrenController {
         if (body.bindingLabel() != null && body.boundVersionGuid() != null) {
             throw new BadRequestException("bind to a label or to a version, not both");
         }
-        Binding binding;
-        if (body.boundVersionGuid() != null) {
-            binding = Binding.version(ObjectAccess.find(session, body.boundVersionGuid()));
-        } else if (body.bindingLabel() != null) {
-            binding = Binding.label(body.bindingLabel());
-        } else {
-            binding = Binding.late();
-        }
+        Binding binding = binding(session, body.bindingLabel(), body.boundVersionGuid());
         if (body.useNodeLabel() != null) {
             binding.useNodeLabel(body.useNodeLabel());
         }
@@ -108,6 +105,80 @@ public class ChildrenController {
         }
         session.commit();
         return ResponseEntity.status(HttpStatus.CREATED).body(dto(c));
+    }
+
+    @PatchMapping("/{containmentId}")
+    @Operation(operationId = "updateChild", summary = "Move a child or change its binding in place",
+            description = "position: first, last, after:<containmentId> or an order number. bindingKind: current (late), label (with bindingLabel, e.g. APPROVED) or version "
+                    + "(with boundVersionGuid). Either or both; the row keeps its id and node key. Needs VERSION on the parent (RELATE on a version it is fixed to); 409 when the binding makes a cycle.",
+            responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403"),
+                    @ApiResponse(responseCode = "404"), @ApiResponse(responseCode = "409")})
+    public ChildDto update(@PathVariable String guid, @PathVariable long containmentId, @RequestBody UpdateChildRequest body, HttpServletRequest request) {
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject parent = ObjectAccess.find(session, guid);
+        if (body == null) {
+            throw new BadRequestException("a body is required");
+        }
+        Containment row = row(session, parent, containmentId);
+        boolean rebind = body.bindingKind() != null || body.bindingLabel() != null || body.boundVersionGuid() != null;
+        if (!rebind && body.position() == null && body.useNodeLabel() == null && body.nodeName() == null) {
+            throw new BadRequestException("nothing to change: give a position or a binding");
+        }
+        try {
+            if (rebind || body.useNodeLabel() != null || body.nodeName() != null) {
+                Binding binding = kindBinding(session, row, body);
+                if (body.useNodeLabel() != null) {
+                    binding.useNodeLabel(body.useNodeLabel());
+                }
+                if (body.nodeName() != null) {
+                    binding.named(body.nodeName());
+                }
+                ContainmentService.rebind(session, row, binding);
+            }
+            if (body.position() != null) {
+                ContainmentService.reorder(session, row, position(body.position()));
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw new BadRequestException(e.getMessage());
+        }
+        session.commit();
+        return dto(row(session, parent, containmentId));
+    }
+
+    @PutMapping("/order")
+    @Operation(operationId = "reorderChildren", summary = "Set the order of all the children at once",
+            description = "containmentIds has to be every row of the parent exactly once (400 otherwise). Answers the children, resolved one level down, in the new order. Needs VERSION on the parent.",
+            responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "400"), @ApiResponse(responseCode = "403")})
+    public List<NodeDto> reorder(@PathVariable String guid, @RequestBody ReorderChildrenRequest body, HttpServletRequest request) {
+        DMSSession session = DmsSessionFilter.session(request);
+        VersionableObject parent = ObjectAccess.find(session, guid);
+        List<Containment> rows = ContainmentService.children(session, parent);
+        if (body == null || body.containmentIds() == null) {
+            throw new BadRequestException("containmentIds is required");
+        }
+        java.util.Map<Long, Containment> byId = new java.util.LinkedHashMap<>();
+        for (Containment c : rows) {
+            byId.put(c.getId(), c);
+        }
+        List<Long> wanted = body.containmentIds();
+        if (wanted.size() != byId.size() || new java.util.HashSet<>(wanted).size() != wanted.size() || !byId.keySet().containsAll(wanted)) {
+            throw new BadRequestException("containmentIds must list every child of the parent exactly once");
+        }
+        // move to the end, in the wanted order, from the first row that is out of place
+        int first = 0;
+        List<Long> current = new ArrayList<>(byId.keySet());
+        while (first < wanted.size() && wanted.get(first).equals(current.get(first))) {
+            first++;
+        }
+        try {
+            for (int i = first; i < wanted.size(); i++) {
+                ContainmentService.reorder(session, byId.get(wanted.get(i)), Position.last());
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw new BadRequestException(e.getMessage());
+        }
+        session.commit();
+        return list(guid, request);
     }
 
     @DeleteMapping
@@ -131,6 +202,68 @@ public class ChildrenController {
         }
         session.commit();
         return ResponseEntity.noContent().build();
+    }
+
+    private static Binding binding(DMSSession session, String label, String versionGuid) {
+        if (label != null && versionGuid != null) {
+            throw new BadRequestException("bind to a label or to a version, not both");
+        }
+        if (versionGuid != null) {
+            return Binding.version(ObjectAccess.find(session, versionGuid));
+        }
+        return label != null ? Binding.label(label) : Binding.late();
+    }
+
+    /** The binding a PATCH asks for; with no kind and no label or version the row keeps the one it has. */
+    private static Binding kindBinding(DMSSession session, Containment row, UpdateChildRequest body) {
+        String kind = body.bindingKind() == null ? null : body.bindingKind().toLowerCase(java.util.Locale.ROOT);
+        if (kind == null) {
+            kind = body.boundVersionGuid() != null ? "version" : body.bindingLabel() != null ? "label" : keep(row);
+        }
+        switch (kind) {
+            case "current" -> {
+                if (body.bindingLabel() != null || body.boundVersionGuid() != null) {
+                    throw new BadRequestException("bindingKind current takes no label and no version");
+                }
+                return Binding.late();
+            }
+            case "label" -> {
+                if (body.bindingLabel() == null && kindOf(row).equals("label") && body.boundVersionGuid() == null) {
+                    return Binding.label(row.getBindingLabel());
+                }
+                if (body.bindingLabel() == null || body.boundVersionGuid() != null) {
+                    throw new BadRequestException("bindingKind label needs bindingLabel only");
+                }
+                return Binding.label(body.bindingLabel());
+            }
+            case "version" -> {
+                if (body.boundVersionGuid() == null && kindOf(row).equals("version") && body.bindingLabel() == null) {
+                    return Binding.version(row.getBoundVersion());
+                }
+                if (body.boundVersionGuid() == null || body.bindingLabel() != null) {
+                    throw new BadRequestException("bindingKind version needs boundVersionGuid only");
+                }
+                return Binding.version(ObjectAccess.find(session, body.boundVersionGuid()));
+            }
+            default -> throw new BadRequestException("bindingKind is current, label or version");
+        }
+    }
+
+    private static String keep(Containment row) {
+        return kindOf(row);
+    }
+
+    private static String kindOf(Containment row) {
+        return row.getBoundVersion() != null ? "version" : row.getBindingLabel() != null ? "label" : "current";
+    }
+
+    private static Containment row(DMSSession session, VersionableObject parent, long containmentId) {
+        for (Containment c : ContainmentService.children(session, parent)) {
+            if (c.getId() != null && c.getId() == containmentId) {
+                return c;
+            }
+        }
+        throw new NotFoundException();
     }
 
     private static Position position(String p) {

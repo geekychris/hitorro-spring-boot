@@ -160,6 +160,49 @@ public final class Dtos {
     public record RenditionStatusDto(String status, String format, String modifier) {
     }
 
+    // ---- HITORRO-92: renditions, transformations, structure
+
+    @Schema(description = "One rendition of a file. The first entry of the list is the primary: the uploaded file.")
+    public record RenditionDto(
+            @Schema(description = "Use with GET /api/v1/contents/{id}") Long contentId,
+            String format,
+            String mimeType,
+            @Schema(description = "e.g. thumb_256 or page_3; null when there is none") String modifier,
+            long size,
+            Instant created,
+            @Schema(description = "true for the uploaded file; it cannot be deleted") boolean primary,
+            @Schema(description = "uploaded (the primary or a file attached by a user) or transformed (made by a converter)") String origin,
+            @Schema(description = "ready, pending or failed") String status,
+            @Schema(description = "why a failed one failed: no_conversion or conversion_failed; never converter output") String reason) {
+    }
+
+    @Schema(description = "A format the server can make from another one with the converters installed now")
+    public record TransformationDto(
+            String targetFormat,
+            String mimeType,
+            @Schema(description = "true when more than one conversion step is needed") boolean viaChain,
+            @Schema(description = "modifier patterns that may be asked with it, e.g. thumb_{size}") List<String> modifiers) {
+    }
+
+    @Schema(description = "An assembly of a virtual document, without its tree (GET /api/v1/assemblies/{guid} has that)")
+    public record AssemblySummaryDto(String guid, String name, String rootGuid, String label, String createdBy, Instant createdAt, boolean frozen) {
+    }
+
+    @Schema(description = "Change a child of a virtual document: its place, its binding or both")
+    public record UpdateChildRequest(
+            @Schema(description = "first, last, after:<containmentId> or an order number") String position,
+            @Schema(description = "current (bind late), label (needs bindingLabel) or version (needs boundVersionGuid). Left out: the binding stays, unless a label or a version is given") String bindingKind,
+            @Schema(description = "a label of the child, e.g. APPROVED") String bindingLabel,
+            @Schema(description = "guid of the version to fix the child to") String boundVersionGuid,
+            @Schema(description = "the child's own structure resolves with this row's label") Boolean useNodeLabel,
+            @Schema(description = "display name of the node") String nodeName) {
+    }
+
+    @Schema(description = "The new order of all the children of a version")
+    public record ReorderChildrenRequest(
+            @Schema(description = "every containment id of the parent, once, in the wanted order", requiredMode = Schema.RequiredMode.REQUIRED) List<Long> containmentIds) {
+    }
+
     // ---- phase 4: virtual documents, assemblies, lifecycles
 
     @Schema(description = "Add a child to a virtual document (a version of the parent)")
@@ -190,7 +233,11 @@ public final class Dtos {
             @Schema(description = "why an unresolved node is unresolved") String reason,
             @Schema(description = "false at BROWSE only: the metadata may be shown, the content may not be read") boolean contentAvailable,
             @Schema(description = "true when the structure below was not walked because of the depth limit") boolean truncated,
-            List<NodeDto> children) implements NodeDto {
+            List<NodeDto> children,
+            @Schema(description = "how the row picks the child's version: current (late; the assembly label else CURRENT), label or version; null for the root")
+            String bindingKind,
+            @Schema(description = "the label of a label binding") String bindingLabel,
+            @Schema(description = "guid of the version a version binding is fixed to") String boundVersionGuid) implements NodeDto {
     }
 
     @Schema(description = "A node the caller may not browse: its place in the order and nothing else")
