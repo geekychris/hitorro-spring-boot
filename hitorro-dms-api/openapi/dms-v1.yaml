@@ -64,6 +64,60 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/children/order:
+    put:
+      tags:
+      - structure
+      summary: Set the order of all the children at once
+      description: "containmentIds has to be every row of the parent exactly once\
+        \ (400 otherwise). Answers the children, resolved one level down, in the new\
+        \ order. Needs VERSION on the parent."
+      operationId: reorderChildren
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderChildrenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: "#/components/schemas/HiddenNodeDto"
+                  - $ref: "#/components/schemas/StructureNodeDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: "#/components/schemas/HiddenNodeDto"
+                  - $ref: "#/components/schemas/StructureNodeDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: "#/components/schemas/HiddenNodeDto"
+                  - $ref: "#/components/schemas/StructureNodeDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/objects/{guid}/acl:
     get:
       tags:
@@ -804,6 +858,151 @@ paths:
                 $ref: "#/components/schemas/FolderDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/contents/{id}/renditions:
+    get:
+      tags:
+      - contents
+      summary: The renditions of a file
+      description: "The primary (the uploaded file, primary=true) first, then every\
+        \ attached (origin=uploaded) or generated (origin=transformed) rendition,\
+        \ with pending and failed ones and their status. Needs read on the file; 404\
+        \ when it is unknown or unreadable."
+      operationId: listContentRenditions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RenditionDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+    post:
+      tags:
+      - contents
+      summary: Attach a rendition you made
+      description: "multipart/form-data with the file in the part named file and the\
+        \ format (a name from the format registry, e.g. pdf) in format; modifier is\
+        \ optional. The part is streamed into the store. Needs write on the object.\
+        \ 409 when that format and modifier exist already (delete it first), also\
+        \ for the primary's own format."
+      operationId: attachContentRendition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/contents/{id}/renditions/{formatAndAction}:
+    post:
+      tags:
+      - contents
+      summary: "Ask for a transformation: POST .../renditions/{format}:transform"
+      description: "Queues the conversion of the file to {format} and answers 202\
+        \ with Location (where to ask for the result) and Retry-After; 200 when it\
+        \ is ready already; 422 when it cannot be made. The result shows in the list.\
+        \ Asking again while it is pending queues nothing more. Needs read on the\
+        \ file. GET .../renditions/{format} does the same and streams the bytes when\
+        \ ready."
+      operationId: transformContentRendition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: formatAndAction
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: modifier
+        in: query
+        description: e.g. thumb_256 or page_3
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                type: object
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                type: object
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                type: object
+        "422":
+          description: Unprocessable Content
+          content:
+            '*/*':
+              schema:
+                type: object
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/assemblies:
     post:
       tags:
@@ -1018,6 +1217,68 @@ paths:
                 $ref: "#/components/schemas/ObjectDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/objects/{guid}/children/{containmentId}:
+    patch:
+      tags:
+      - structure
+      summary: Move a child or change its binding in place
+      description: "position: first, last, after:<containmentId> or an order number.\
+        \ bindingKind: current (late), label (with bindingLabel, e.g. APPROVED) or\
+        \ version (with boundVersionGuid). Either or both; the row keeps its id and\
+        \ node key. Needs VERSION on the parent (RELATE on a version it is fixed to);\
+        \ 409 when the binding makes a cycle."
+      operationId: updateChild
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: containmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChildRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChildDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/objects/{guid}/structure:
     get:
       tags:
@@ -1110,6 +1371,60 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/objects/{guid}/assemblies:
+    get:
+      tags:
+      - assemblies
+      summary: "The assemblies of a virtual document, newest first"
+      description: The snapshots taken of any version of the document. One the caller
+        may not browse is left out. Needs BROWSE on the document (404 otherwise).
+      operationId: listObjectAssemblies
+      parameters:
+      - name: guid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssemblySummaryDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/formats/{format}/transformations:
+    get:
+      tags:
+      - contents
+      summary: The formats the server can make from this format
+      description: Chains count (docx to pdf to png). 404 for a format that is not
+        in the registry.
+      operationId: listFormatTransformations
+      parameters:
+      - name: format
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransformationDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/folders/{guid}/children:
     get:
       tags:
@@ -1172,6 +1487,34 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/contents/{id}/transformations:
+    get:
+      tags:
+      - contents
+      summary: The formats the server can make from this file
+      description: The same as the list for the file's format. Needs read on the file;
+        404 when it is unknown or unreadable.
+      operationId: listContentTransformations
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransformationDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/contents/{id}/renditions/{format}:
     get:
       tags:
@@ -1228,6 +1571,42 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+    delete:
+      tags:
+      - contents
+      summary: Delete an attached or generated rendition
+      description: "Never the primary: that is 400 primary_rendition. Needs write\
+        \ on the object; 404 when there is no such rendition."
+      operationId: deleteContentRendition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: format
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: modifier
+        in: query
+        description: e.g. thumb_256 or page_3
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+        "403":
+          description: Forbidden
+        "404":
+          description: Not Found
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/assemblies/{id}:
     get:
       tags:

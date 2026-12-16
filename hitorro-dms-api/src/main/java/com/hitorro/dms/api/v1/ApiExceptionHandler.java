@@ -87,6 +87,22 @@ public class ApiExceptionHandler {
         return reply(HttpStatus.FORBIDDEN, "forbidden", e.getMessage());
     }
 
+    /** The primary rendition (the uploaded file) is never deleted. */
+    @ExceptionHandler(com.hitorro.basedms.rendition.PrimaryRenditionException.class)
+    ResponseEntity<ErrorDto> primaryRendition() {
+        return reply(HttpStatus.BAD_REQUEST, "primary_rendition", "The primary rendition (the uploaded file) cannot be deleted");
+    }
+
+    @ExceptionHandler(com.hitorro.basedms.rendition.RenditionConflictException.class)
+    ResponseEntity<ErrorDto> renditionExists(com.hitorro.basedms.rendition.RenditionConflictException e) {
+        return reply(HttpStatus.CONFLICT, "conflict", e.getMessage());
+    }
+
+    @ExceptionHandler(com.hitorro.basedms.rendition.NoSuchRenditionException.class)
+    ResponseEntity<ErrorDto> noSuchRendition() {
+        return reply(HttpStatus.NOT_FOUND, "not_found", "Not found");
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ErrorDto> tooLarge() {
         return reply(HttpStatus.CONTENT_TOO_LARGE, "too_large", "The upload is too large");

@@ -54,7 +54,21 @@ final class StructureDtos {
         }
         return new StructureNodeDto(n.path(), n.containmentId(), n.orderNo(), n.state().name().toLowerCase(Locale.ROOT),
                 v == null ? null : v.getGuid(), n.childCanonicalGuid(), v == null ? null : title(v),
-                v == null ? null : v.getVersionLabel(), n.nodeName(), n.reason(), n.contentAvailable(), n.truncated(), children);
+                v == null ? null : v.getVersionLabel(), n.nodeName(), n.reason(), n.contentAvailable(), n.truncated(), children,
+                bindingKind(n.binding()), n.binding() == null ? null : n.binding().label(),
+                n.binding() == null || n.binding().version() == null ? null : n.binding().version().getGuid());
+    }
+
+    /** current (late binding), label or version. */
+    static String bindingKind(com.hitorro.basedms.containment.Binding b) {
+        if (b == null) {
+            return null;
+        }
+        return switch (b.kind()) {
+            case LATE -> "current";
+            case LABEL -> "label";
+            case VERSION -> "version";
+        };
     }
 
     static String title(VersionableObject v) {

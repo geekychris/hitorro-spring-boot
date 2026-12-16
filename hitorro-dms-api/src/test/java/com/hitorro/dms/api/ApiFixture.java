@@ -77,6 +77,7 @@ public final class ApiFixture {
                 : url == null
                 ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), PERSISTED)
                 : ApiTestSessions.openJdbc(url, user, password, PERSISTED);
+        resetNamedLongs();
         // a running application has its DMS services started: the triggers then assign guids and canonical guids
         BaseDMSService.s_initialized = true;
         resetStoreCache();
@@ -127,6 +128,25 @@ public final class ApiFixture {
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("cannot reset basedms' store cache", e);
+        }
+    }
+
+    /**
+     * The guid counters are kept for the whole JVM and remember that their row exists. When a class that makes many
+     * objects uses up a block, the next block is read from the row of a database that has since been replaced and the
+     * counter fails with a NullPointerException in whichever test comes next. Each fixture starts them over.
+     */
+    private static void resetNamedLongs() {
+        try {
+            java.lang.reflect.Field init = com.hitorro.basedms.NamedLong.class.getDeclaredField("isInitialized");
+            init.setAccessible(true);
+            for (com.hitorro.basedms.NamedLong nl : com.hitorro.basedms.NamedLong.getNamedLongs()) {
+                synchronized (nl) {
+                    init.setBoolean(nl, false);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot reset basedms' named longs", e);
         }
     }
 

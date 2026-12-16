@@ -51,6 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
         com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         com.hitorro.dms.api.v1.ChildrenController.class, com.hitorro.dms.api.v1.StructureController.class,
         com.hitorro.dms.api.v1.AssembliesController.class, com.hitorro.dms.api.v1.LifecycleController.class,
+        com.hitorro.dms.api.v1.ObjectAssembliesController.class, com.hitorro.dms.api.v1.TransformationsController.class,
         ApiExceptionHandler.class})
 public class ApiTestConfiguration {
     /** the "identity provider": bearer string -> claims */
