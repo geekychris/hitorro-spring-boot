@@ -142,7 +142,16 @@ public class FoldersController {
         Folder created;
         try {
             if (byPath) {
-                created = FolderService.mkdirs(session, body.path());
+                String path = body.path();
+                if (body.parent() != null && !body.parent().isBlank()) {
+                    if (path.startsWith("/")) {
+                        throw new BadRequestException("with a parent, path must be relative to it");
+                    }
+                    Folder parent = folder(session, body.parent());
+                    String base = parent.getPath();
+                    path = (base.endsWith("/") ? base : base + "/") + path;
+                }
+                created = FolderService.mkdirs(session, path);
             } else {
                 Folder parent = body.parent() == null || body.parent().isBlank() ? null : folder(session, body.parent());
                 created = FolderService.createFolder(session, parent, body.name());
