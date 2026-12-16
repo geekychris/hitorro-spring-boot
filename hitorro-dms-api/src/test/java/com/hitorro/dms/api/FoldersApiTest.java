@@ -119,6 +119,19 @@ class FoldersApiTest {
     }
 
     @Test
+    void createWithAParentAndARelativePathDoesNotDropTheParent() throws Exception {
+        // a client that sends the parent guid plus the new folder's name as "path" must not get a top-level /Demo-2 back
+        JsonNode parent = mkdirs(fixture.adminToken, "/" + root);
+        JsonNode created = json(mvc.perform(post("/api/v1/folders").header("Authorization", bearer(fixture.adminToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"parent\":\"" + parent.get("guid").asString() + "\",\"path\":\"Demo-2\"}"))
+                .andReturn());
+        assertEquals(p("/Demo-2"), created.get("path").asString(), "the parent was dropped from the returned path");
+        mvc.perform(get("/api/v1/folders").param("path", created.get("path").asString()).header("Authorization", bearer(fixture.adminToken)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void anAdministratorMakesAPathAndFindsItCaseInsensitively() throws Exception {
         JsonNode c = mkdirs(fixture.adminToken, p("/A/B/C"));
         assertEquals(p("/A/B/C"), c.get("path").asString());
