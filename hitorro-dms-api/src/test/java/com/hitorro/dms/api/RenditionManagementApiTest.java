@@ -153,4 +153,48 @@ class RenditionManagementApiTest extends RenditionApiTestBase {
         mvc.perform(delete("/api/v1/contents/" + id + "/renditions/pdf").header("Authorization", alice())).andExpect(status().isForbidden());
         assertNotNull(entry(list(id, alice()), "pdf"), "still there");
     }
+
+    private org.springframework.test.web.servlet.ResultActions replace(long id, String auth, String text) throws Exception {
+        var b = MockMvcRequestBuilders.multipart(org.springframework.http.HttpMethod.PUT, "/api/v1/contents/" + id + "/primary");
+        if (text != null) {
+            b.part(part("file", "new.txt", "text/plain", text));
+        }
+        if (auth != null) {
+            b.header("Authorization", auth);
+        }
+        return mvc.perform(b);
+    }
+
+    /** HITORRO-98: PUT /api/v1/contents/{id}/primary. */
+    @Test
+    void replacePrimaryChangesTheBytesInPlace() throws Exception {
+        String guid = document(fixture.aliceToken, "replace");
+        long id = uploadedText(fixture.aliceToken, guid);
+        replace(id, alice(), "a much longer text").andExpect(status().isOk())
+                .andExpect(jsonPath("$.primary").value(true)).andExpect(jsonPath("$.contentId").value(id)).andExpect(jsonPath("$.size").value(18));
+        mvc.perform(get("/api/v1/contents/" + id).header("Authorization", alice())).andExpect(status().isOk()).andExpect(content().string("a much longer text"));
+        assertEquals(18, list(id, alice()).get(0).get("size").asLong());
+    }
+
+    @Test
+    void replacePrimaryIsRefusedWithoutWriteAnonymousUnknownOrWithoutFile() throws Exception {
+        String guid = document(fixture.aliceToken, "replace-acl");
+        long id = uploadedText(fixture.aliceToken, guid);
+        replace(id, null, "x").andExpect(status().isUnauthorized());
+        replace(id, bearer(fixture.bobToken), "x").andExpect(status().isNotFound());
+        replace(987654321L, alice(), "x").andExpect(status().isNotFound());
+        replace(id, alice(), null).andExpect(status().isBadRequest());
+        makeReadOnly(guid);
+        replace(id, alice(), "x").andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/contents/" + id).header("Authorization", alice())).andExpect(content().string("hello"));
+    }
+
+    @Test
+    void replacePrimaryIsRefusedWhileSomebodyElseHasItCheckedOut() throws Exception {
+        String guid = document(fixture.aliceToken, "replace-lock");
+        long id = uploadedText(fixture.aliceToken, guid);
+        mvc.perform(post("/api/v1/objects/" + guid + "/versions/checkout").header("Authorization", bearer(fixture.adminToken))).andExpect(status().isOk());
+        replace(id, alice(), "x").andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/contents/" + id).header("Authorization", alice())).andExpect(content().string("hello"));
+    }
 }
