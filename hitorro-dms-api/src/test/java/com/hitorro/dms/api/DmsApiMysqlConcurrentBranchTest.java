@@ -94,12 +94,12 @@ class DmsApiMysqlConcurrentBranchTest {
                 .content("{\"type\":\"document\",\"title\":\"Branchy\",\"note\":\"n\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("guid").asString();
         int n = 4;
-        ExecutorService pool = Executors.newFixedThreadPool(n);
+        ExecutorService executor = Executors.newFixedThreadPool(n);
         CountDownLatch go = new CountDownLatch(1);
         try {
             List<Future<String>> results = new java.util.ArrayList<>();
             for (int i = 0; i < n; i++) {
-                results.add(pool.submit((Callable<String>) () -> {
+                results.add(executor.submit((Callable<String>) () -> {
                     go.await();
                     return mvc.perform(post("/api/v1/objects/" + guid + "/versions").header("Authorization", auth)
                                     .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"branch\"}"))
@@ -118,7 +118,7 @@ class DmsApiMysqlConcurrentBranchTest {
             assertEquals(n, labels.size(), "each branch has a distinct number: " + labels);
             assertNotEquals(0, labels.size());
         } finally {
-            pool.shutdownNow();
+            executor.shutdownNow();
         }
     }
 }
