@@ -63,11 +63,18 @@ public final class ApiFixture {
 
     /** a null url means an in-memory H2 database */
     public void open(Path storeDir, String url, String user, String password) throws Exception {
+        open(storeDir, url, user, password, null);
+    }
+
+    /** a non-null dataSource is used instead of url/user/password (a Spring-style pool Hibernate does not own) */
+    public void open(Path storeDir, String url, String user, String password, javax.sql.DataSource dataSource) throws Exception {
         com.hitorro.util.typesystem.TypeManager tm = com.hitorro.util.typesystem.TypeManager.getTypeManager();
         for (Class<?> c : ENTITIES) {
             tm.addTypeIfAbsent(c);
         }
-        sessionFactory = url == null
+        sessionFactory = dataSource != null
+                ? ApiTestSessions.openDataSource(dataSource, PERSISTED)
+                : url == null
                 ? ApiTestSessions.openH2("dmsapi" + UUID.randomUUID().toString().replace("-", ""), PERSISTED)
                 : ApiTestSessions.openJdbc(url, user, password, PERSISTED);
         resetNamedLongs();
