@@ -475,3 +475,16 @@ A copy is committed as `hitorro-dms-api/openapi/dms-v1.yaml`.
 stores a content's creation date as a SQL DATE (day only), so the time of day is taken from the stored file's
 modification time when that falls on the stored day; otherwise only the day (at midnight) is known. Storing the full
 timestamp is a change in hitorro-basedms.
+
+## DMS DataSource isolation (MySQL / MariaDB)
+
+DMS phase 2 takes a row lock and then re-reads rows other sessions committed (branch numbers, labels, lock columns).
+On MySQL's default `REPEATABLE READ` those reads are stale, so concurrent branch creation collides and check-out blocks.
+Hibernate's `hibernate.connection.isolation` does not apply to a DataSource Hibernate did not create, so when the DMS is
+enabled (`hitorro.dms.enabled`, the default) `DMSAutoConfiguration` registers a `BeanPostProcessor` that sets
+`TRANSACTION_READ_COMMITTED` on the Spring-created `HikariDataSource` when its JDBC URL is `jdbc:mysql:` or
+`jdbc:mariadb:` **and** no isolation was configured. An explicit
+`spring.datasource.hikari.transaction-isolation` is never overridden; PostgreSQL and H2 are left alone (they already
+default to READ COMMITTED). The change is logged once at INFO. With `hitorro.dms.enabled=false` nothing is changed.
+
+The MySQL Testcontainers test `DmsApiMysqlConcurrentBranchTest` (hitorro-dms-api) needs Docker and is skipped without it.
