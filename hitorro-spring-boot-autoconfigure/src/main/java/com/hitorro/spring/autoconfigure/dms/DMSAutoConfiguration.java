@@ -64,6 +64,13 @@ public class DMSAutoConfiguration {
 
     private static final Logger logger = LoggerFactory.getLogger(DMSAutoConfiguration.class);
 
+    /** HITORRO-83: default the Spring-created Hikari DataSource to READ COMMITTED on MySQL/MariaDB. */
+    @Bean
+    @ConditionalOnClass(name = "com.zaxxer.hikari.HikariDataSource")
+    public static DmsDataSourceIsolationPostProcessor dmsDataSourceIsolationPostProcessor() {
+        return new DmsDataSourceIsolationPostProcessor();
+    }
+
     /**
      * Create the DMSSessionFactory that will manage DMSSession instances.
      * Initializes the Hitorro DMS system including the Type system and services.
