@@ -22,9 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * scanning and the REST endpoint discovery that run at startup) must not log anything at ERROR.
  */
 class StartupNoErrorLogTest {
-    /** the auto-configurations that scan, register and list commands at startup (the others need a database) */
+    /** the auto-configurations that scan, register and list commands at startup (the others need a database; the CLI opens ports) */
     private static final List<String> COMMAND_STARTUP = List.of(".commands.CommandAutoConfiguration",
-            ".web.CommandEndpointAutoConfiguration", ".cli.HitorroCliAutoConfiguration",
+            ".web.CommandEndpointAutoConfiguration",
             ".rest.HitorroRestAutoConfiguration");
 
     @Test
