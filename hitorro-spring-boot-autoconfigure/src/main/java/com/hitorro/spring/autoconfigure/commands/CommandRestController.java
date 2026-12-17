@@ -71,12 +71,15 @@ public class CommandRestController {
             boolean includeInternal) {
         
         CommandRegistry registry = registrationManager.getCommandRegistry();
-        java.util.Collection<Command> commands = registry.getCommands();
+        java.util.Collection<Command> registered = registry.getCommands();
+        java.util.Collection<Command> commands = registered != null ? registered : java.util.Collections.emptyList();
 
         List<CommandDefInfo> commandList = commands.stream()
+            .filter(java.util.Objects::nonNull)
             .filter(cmd -> includeInternal || !cmd.isInternal())  // Filter based on parameter
             .map(this::buildCommandDefInfo)
-            .sorted((a, b) -> a.getName().compareTo(b.getName()))
+            .sorted(java.util.Comparator.comparing(CommandDefInfo::getName,
+                    java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
             .collect(Collectors.toList());
 
         logger.debug("Listing {} commands from CommandRegistry (includeInternal={}, total={})", 
@@ -257,9 +260,12 @@ public class CommandRestController {
         List<com.hitorro.util.commandandcontrol.DebugCommandArg> args = cmd.getArguments();
         if (args != null) {
             for (com.hitorro.util.commandandcontrol.DebugCommandArg arg : args) {
+                if (arg == null) {
+                    continue;
+                }
                 CommandParameter param = new CommandParameter();
                 param.setName(arg.getName());
-                param.setType(arg.getJsonPropertyKey().getPropertyType());
+                param.setType(arg.getJsonPropertyKey() != null ? arg.getJsonPropertyKey().getPropertyType() : null);
                 param.setRequired(arg.getRequired());
                 param.setDescription(arg.getDescription());
                 params.add(param);

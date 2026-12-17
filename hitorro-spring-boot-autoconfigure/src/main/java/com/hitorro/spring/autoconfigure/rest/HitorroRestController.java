@@ -69,11 +69,15 @@ public class HitorroRestController {
             boolean includeInternal) {
         
         CommandRegistry registry = commandManager.getCommandRegistry();
-        Collection<Command> commands = registry.getCommands();
+        Collection<Command> registered = registry.getCommands();
+        Collection<Command> commands = registered != null ? registered : Collections.<Command>emptyList();
         
         List<RestEndpointInfo> endpoints = new ArrayList<>();
         
         for (Command command : commands) {
+            if (command == null) {
+                continue;
+            }
             // Filter internal commands unless requested
             if (!includeInternal && command.isInternal()) {
                 continue;
