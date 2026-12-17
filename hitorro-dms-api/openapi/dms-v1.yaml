@@ -171,6 +171,64 @@ paths:
           description: "No credentials, or a token that is invalid, expired or revoked"
         "403":
           description: "A valid identity that has no DMS account, or may not do this"
+  /api/v1/contents/{id}/primary:
+    put:
+      tags:
+      - contents
+      summary: Replace the primary rendition in place
+      description: "multipart/form-data with the file in the part named file. The\
+        \ primary content of the current version gets the new bytes: same version,\
+        \ no new version is made, and the history of the old bytes is not kept. The\
+        \ format is resolved again from the file; generated renditions are removed\
+        \ and made again, renditions that were attached stay. Needs write on the object;\
+        \ 409 when somebody else has the file checked out."
+      operationId: replaceContentPrimary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "503":
+          description: Service Unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RenditionDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/objects:
     get:
       tags:
