@@ -52,6 +52,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoders;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
@@ -100,10 +101,15 @@ public class DmsApiSecurityConfiguration {
                     "hitorro.dms.api.oidc.issuer-uri is set without audience: any token of the issuer is accepted;"
                             + " set hitorro.dms.api.oidc.audience to this application's client id");
         }
-        // lazy: keys are discovered at the first token, so the DMS starts even when the issuer is briefly down
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(oidc.getIssuerUri()).build();
-        decoder.setJwtValidator(oidcValidator(oidc.getIssuerUri(), oidc.getAudience()));
-        return decoder;
+        String issuer = oidc.getIssuerUri();
+        OAuth2TokenValidator<Jwt> validator = oidcValidator(issuer, oidc.getAudience());
+        // lazy: the issuer's discovery document is read at the first token (and retried after a failure), so the
+        // DMS starts even when the issuer is briefly down
+        return new org.springframework.security.oauth2.jwt.SupplierJwtDecoder(() -> {
+            NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);
+            decoder.setJwtValidator(validator);
+            return decoder;
+        });
     }
 
     /** timestamps and issuer, plus the audience when one is configured */
