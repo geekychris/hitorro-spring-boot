@@ -52,7 +52,6 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtDecoders;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
@@ -96,7 +95,13 @@ public class DmsApiSecurityConfiguration {
     @ConditionalOnProperty(prefix = "hitorro.dms.api.oidc", name = "issuer-uri")
     public JwtDecoder dmsOidcJwtDecoder(DmsApiProperties properties) {
         DmsApiProperties.Oidc oidc = properties.getOidc();
-        NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(oidc.getIssuerUri());
+        if (oidc.getAudience() == null || oidc.getAudience().isBlank()) {
+            org.slf4j.LoggerFactory.getLogger(DmsApiSecurityConfiguration.class).warn(
+                    "hitorro.dms.api.oidc.issuer-uri is set without audience: any token of the issuer is accepted;"
+                            + " set hitorro.dms.api.oidc.audience to this application's client id");
+        }
+        // lazy: keys are discovered at the first token, so the DMS starts even when the issuer is briefly down
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(oidc.getIssuerUri()).build();
         decoder.setJwtValidator(oidcValidator(oidc.getIssuerUri(), oidc.getAudience()));
         return decoder;
     }

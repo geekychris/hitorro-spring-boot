@@ -101,4 +101,11 @@ class DmsApiOidcDecoderTest {
                 .withPropertyValues("hitorro.dms.api.oidc.issuer-uri=" + Issuer)
                 .run(ctx -> assertThat(ctx.getBeansOfType(JwtDecoder.class)).containsOnlyKeys("own"));
     }
+
+    @Test
+    void decoderIsCreatedForAnIssuerWithoutContactingIt() {
+        runner.withUserConfiguration(Base.class)
+                .withPropertyValues("hitorro.dms.api.oidc.issuer-uri=" + Issuer, "hitorro.dms.api.oidc.audience=dms")
+                .run(ctx -> assertThat(ctx.getBeansOfType(JwtDecoder.class)).containsOnlyKeys("dmsOidcJwtDecoder"));
+    }
 }
