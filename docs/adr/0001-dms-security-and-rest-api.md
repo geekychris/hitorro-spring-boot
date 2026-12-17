@@ -181,12 +181,27 @@ The API can verify the site's identity provider on its own and create users on f
 default (`hitorro.dms.api.oidc.*`):
 
 - `issuer-uri` (e.g. `https://auth.hitorro.com`): when set and the host declares no `JwtDecoder`, the API builds one
-  from the issuer's discovery document. `audience` (the client id, `dms`) must be among the token's `aud`.
-- `provisioning.enabled`: a verified JWT for a person the DMS does not know creates a user (name from
-  `preferred_username`, else the e-mail local part, suffixed `-2`, `-3` on a clash) with `provisioning.default-roles`
-  (default `user`). Needs `email_verified=true`; an e-mail address that already belongs to a user is refused, not
-  duplicated or rebound. `provisioning.admin-emails` (verified, case-insensitive) also get `admin`; roles are only ever
-  added at sign-in, never removed.
+  from the issuer's discovery document (signature by the issuer's JWKS, `iss`, `exp`/`nbf`). `audience` (the client id,
+  `dms`) must be among the token's `aud`; it is required: an issuer without an audience fails at start-up, so an ID
+  token the provider made for another application (LabelHive, the questionnaire) never signs in here.
+  `backchannel-url` (optional) is where the server reads discovery and the JWKS when it cannot reach the issuer URL
+  itself (Belmont's proxy on its LAN port 8443); the document must name the issuer, and tokens are checked against it.
+- Mapping: by `sub` first; else by a verified e-mail address, which binds the subject to that user (never rebinding a
+  user bound to another subject). cloud-stack Access sends no `email_verified`: its addresses are set by site admins,
+  not by the people, so a site sets `trust-email: true`. Without it an unverified address is ignored.
+- `provisioning.enabled`: a person the DMS does not know gets a user keyed by `sub` (name from `preferred_username`,
+  else the e-mail local part, suffixed `-2`, `-3` on a clash) with `provisioning.default-roles` (default `user`). The
+  address is stored only when verified; a verified address that already belongs to a user is refused, not duplicated
+  or rebound. Turn it on only for an issuer that gives this audience's tokens to people granted the app (cloud-stack
+  Access: no grant, no token).
+- Admin: `provisioning.admin-roles` (values of `roles-claim`, default `roles`; cloud-stack Access puts the person's
+  role in the app there, `admin` for site admins) and `provisioning.admin-emails` (verified addresses only). Roles are
+  only ever added at sign-in, never removed: taking admin away is done in the DMS.
+- Sessions: `POST /api/v1/session` exchanges a verified JWT for an `hdms_` token named `web sign-in` that expires after
+  `session-ttl` (default 8 h), and returns who the user is. Only a JWT can call it (an API token gets 403). `DELETE`
+  revokes the presented session token and refuses any other credential. The person's ended web sessions are deleted
+  at their next sign-in. The web UI needs this because the site's ID tokens last five minutes, there are no refresh
+  tokens and the provider cannot be framed for a silent renew.
 - API tokens (`hdms_`) are untouched. One issuer only: `oidcSubject` is not issuer-scoped (a second site such as
   Orlando is a separate deployment with its own issuer).
 

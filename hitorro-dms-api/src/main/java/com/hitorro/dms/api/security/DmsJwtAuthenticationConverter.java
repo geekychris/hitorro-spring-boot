@@ -40,9 +40,30 @@ public class DmsJwtAuthenticationConverter implements Converter<Jwt, AbstractAut
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         String email = jwt.getClaimAsString("email");
-        Boolean verified = jwt.getClaimAsBoolean("email_verified");
-        return mapper.map(jwt.getSubject(), email, Boolean.TRUE.equals(verified), jwt.getClaimAsString("preferred_username"))
+        Object v = jwt.getClaims().get("email_verified");
+        boolean verified = Boolean.TRUE.equals(v) || "true".equals(v) || mapper.trustEmail();
+        return mapper.map(jwt.getSubject(), email, verified, jwt.getClaimAsString("preferred_username"), roles(jwt))
                 .map(p -> (AbstractAuthenticationToken) DmsAuthentication.of(p, "jwt"))
                 .orElseGet(() -> DmsAuthentication.unmapped("jwt"));
+    }
+
+    /** The roles claim as a list: a JSON array, or one string of space or comma separated roles. */
+    private java.util.List<String> roles(Jwt jwt) {
+        Object c = jwt.getClaims().get(mapper.rolesClaim());
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (c instanceof java.util.Collection<?> list) {
+            for (Object o : list) {
+                if (o instanceof String r) {
+                    out.add(r);
+                }
+            }
+        } else if (c instanceof String one) {
+            for (String r : one.trim().split("[,\\s]+")) {
+                if (!r.isEmpty()) {
+                    out.add(r);
+                }
+            }
+        }
+        return out;
     }
 }

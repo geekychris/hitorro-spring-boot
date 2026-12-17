@@ -33,7 +33,8 @@ import java.util.Optional;
 /**
  * Maps an OIDC identity to a DMS {@link User}: first by the OIDC subject, then by e-mail address, and only when the
  * provider says the address is verified (an unverified address could take over somebody else's account). The first
- * match by e-mail binds the subject to the user, so the e-mail address is not needed afterwards. A user is created only when a provisioner is enabled.
+ * match by e-mail binds the subject to the user, so the e-mail address is not needed afterwards. A user is created only
+ * when a provisioner is enabled.
  */
 public class DmsUserMapper {
     private final DmsSessions sessions;
@@ -44,10 +45,30 @@ public class DmsUserMapper {
         this(sessions, null);
     }
 
-    /** With a provisioner that is enabled, a verified person nobody knows yet gets a user (see {@link DmsOidcProvisioner}). */
+    /** read at each sign-in (the properties object is live), null for the defaults */
+    private final com.hitorro.dms.api.DmsApiProperties.Oidc oidc;
+
+    /** With a provisioner that is enabled, a person nobody knows yet gets a user (see {@link DmsOidcProvisioner}). */
     public DmsUserMapper(DmsSessions sessions, DmsOidcProvisioner provisioner) {
+        this(sessions, provisioner, null);
+    }
+
+    /**
+     * {@code oidc}: {@code trust-email} (the issuer's addresses count as verified without {@code email_verified}) and
+     * {@code roles-claim} (the claim with the person's roles in this app).
+     */
+    public DmsUserMapper(DmsSessions sessions, DmsOidcProvisioner provisioner, com.hitorro.dms.api.DmsApiProperties.Oidc oidc) {
         this.sessions = sessions;
         this.provisioner = provisioner;
+        this.oidc = oidc;
+    }
+
+    public boolean trustEmail() {
+        return oidc != null && oidc.isTrustEmail();
+    }
+
+    public String rolesClaim() {
+        return oidc == null || StringUtil.nullOrEmptyString(oidc.getRolesClaim()) ? "roles" : oidc.getRolesClaim();
     }
 
     public Optional<DMSPrincipal> map(String subject, String email, boolean emailVerified) {
@@ -55,9 +76,19 @@ public class DmsUserMapper {
     }
 
     public Optional<DMSPrincipal> map(String subject, String email, boolean emailVerified, String preferredUsername) {
+        return map(subject, email, emailVerified, preferredUsername, List.of());
+    }
+
+    /**
+     * {@code tokenRoles} are the roles of the token's roles claim (only used for {@code provisioning.admin-roles}).
+     * {@code emailVerified} already includes {@code hitorro.dms.api.oidc.trust-email}.
+     */
+    public Optional<DMSPrincipal> map(String subject, String email, boolean emailVerified, String preferredUsername,
+                                      java.util.Collection<String> tokenRoles) {
         if (StringUtil.nullOrEmptyString(subject)) {
             return Optional.empty();
         }
+        String verifiedEmail = emailVerified && !StringUtil.nullOrEmptyString(email) ? email : null;
         DMSSession s = sessions.open();
         try {
             User user = firstUser(s, "where oidcSubject = :a", subject);
@@ -74,15 +105,15 @@ public class DmsUserMapper {
                     s.commit();
                 }
             }
-            boolean provisioning = provisioner != null && provisioner.enabled() && emailVerified
-                    && !StringUtil.nullOrEmptyString(email);
+            boolean provisioning = provisioner != null && provisioner.enabled();
             if (user == null && provisioning) {
-                user = provisioner.create(s, subject, email, preferredUsername);
+                user = provisioner.create(s, subject, verifiedEmail, preferredUsername,
+                        provisioner.isAdmin(verifiedEmail, tokenRoles));
                 if (user != null && !subject.equals(user.getOidcSubject())) {
                     return Optional.empty();
                 }
-            } else if (user != null && provisioning && user.isActive()) {
-                provisioner.grantAdminIfListed(s, user, email);
+            } else if (user != null && provisioning && user.isActive() && provisioner.isAdmin(verifiedEmail, tokenRoles)) {
+                provisioner.grantAdmin(s, user);
             }
             if (user == null || !user.isActive()) {
                 return Optional.empty();

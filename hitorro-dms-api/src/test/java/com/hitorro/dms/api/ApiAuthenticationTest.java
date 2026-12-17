@@ -42,7 +42,9 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -174,6 +176,129 @@ class ApiAuthenticationTest {
         DmsApiProperties.Provisioning p = properties.getOidc().getProvisioning();
         p.setEnabled(on);
         p.setAdminEmails(new java.util.ArrayList<>(List.of(adminEmails)));
+        p.setAdminRoles(new java.util.ArrayList<>());
+        properties.getOidc().setTrustEmail(false);
+    }
+
+    private static List<String> rolesOfSubject(String subject) {
+        DMSSession s = ApiTestSessions.open();
+        try {
+            List<User> all = s.findAll(User.class, "where oidcSubject = :a", Map.of("a", subject));
+            assertEquals(1, all.size(), "one user for " + subject);
+            List<String> names = new java.util.ArrayList<>();
+            all.get(0).getRoles().forEach(r -> names.add(r.getName()));
+            java.util.Collections.sort(names);
+            return names;
+        } finally {
+            s.close();
+        }
+    }
+
+    /** cloud-stack Access sends no email_verified and the person's role in the app as "roles" (HITORRO-103) */
+    @Test
+    void adminRoleClaimMakesAnAdminOtherRolesDoNot() throws Exception {
+        provisioning(true);
+        properties.getOidc().getProvisioning().setAdminRoles(new java.util.ArrayList<>(List.of("admin")));
+        try {
+            idp("jwt-site-admin", Map.of("sub", "pau_admin1", "preferred_username", "siteadmin", "roles", List.of("admin")));
+            idp("jwt-site-viewer", Map.of("sub", "pau_viewer1", "preferred_username", "siteviewer", "roles", List.of("viewer")));
+            idp("jwt-site-string", Map.of("sub", "pau_viewer2", "preferred_username", "siteviewer2", "roles", "viewer admin-ish"));
+            assertEquals(200, codeFor("jwt-site-admin"));
+            assertEquals(200, codeFor("jwt-site-viewer"));
+            assertEquals(200, codeFor("jwt-site-string"));
+            assertEquals(List.of("admin", "user"), rolesOfSubject("pau_admin1"));
+            assertEquals(List.of("user"), rolesOfSubject("pau_viewer1"));
+            assertEquals(List.of("user"), rolesOfSubject("pau_viewer2"));
+            // a later grant of the app's admin role upgrades; roles are never taken away at sign-in
+            idp("jwt-site-viewer-up", Map.of("sub", "pau_viewer1", "roles", List.of("admin")));
+            assertEquals(200, codeFor("jwt-site-viewer-up"));
+            assertEquals(List.of("admin", "user"), rolesOfSubject("pau_viewer1"));
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    @Test
+    void trustEmailLinksAnExistingUserWithoutEmailVerified() throws Exception {
+        provisioning(false);
+        try {
+            idp("jwt-carol-untrusted", Map.of("sub", "pau_carol", "email", "carol@example.test"));
+            assertEquals(403, codeFor("jwt-carol-untrusted"));
+            properties.getOidc().setTrustEmail(true);
+            DMSSession s = ApiTestSessions.open();
+            try {
+                assertTrue(s.findAll(User.class, "where oidcSubject = :a", Map.of("a", "pau_carol")).isEmpty());
+            } finally {
+                s.close();
+            }
+            createUser("carol", "carol@example.test");
+            assertEquals(200, codeFor("jwt-carol-untrusted"));
+            assertEquals("pau_carol", subjectOf("carol"));
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    private static void createUser(String name, String email) {
+        DMSSession s = ApiTestSessions.open();
+        try {
+            User u = new User();
+            u.setName(name);
+            u.setEmailAddress(email);
+            com.hitorro.base.objects.ApiTestObjects.initRoot(u);
+            s.persist(u);
+            s.commit();
+        } finally {
+            s.close();
+        }
+    }
+
+    @Test
+    void anIdTokenIsExchangedForASessionTokenThatCanBeEnded() throws Exception {
+        provisioning(true);
+        properties.getOidc().getProvisioning().setAdminRoles(new java.util.ArrayList<>(List.of("admin")));
+        try {
+            idp("jwt-web-1", Map.of("sub", "pau_web", "preferred_username", "webuser", "roles", List.of("admin")));
+            String body = mvc.perform(post("/api/v1/session").header("Authorization", "Bearer jwt-web-1"))
+                    .andExpect(status().isCreated())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(jsonPath("$.token").value(org.hamcrest.Matchers.startsWith("hdms_")))
+                    .andExpect(jsonPath("$.expiresAt").exists())
+                    .andExpect(jsonPath("$.user.name").value("webuser"))
+                    .andExpect(jsonPath("$.user.roles[0]").value("admin"))
+                    .andReturn().getResponse().getContentAsString();
+            String token = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).get("token").asText();
+            assertEquals(200, codeFor(token));
+            // an API token (the session token itself, or any other) cannot mint another
+            mvc.perform(post("/api/v1/session").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/session").header("Authorization", "Bearer " + fixture.aliceToken)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/session")).andExpect(status().isUnauthorized());
+            // DELETE ends only session tokens, never a person's own API tokens
+            mvc.perform(delete("/api/v1/session").header("Authorization", "Bearer " + fixture.aliceToken)).andExpect(status().isBadRequest());
+            assertEquals(200, codeFor(fixture.aliceToken));
+            mvc.perform(delete("/api/v1/session").header("Authorization", "Bearer jwt-web-1")).andExpect(status().isBadRequest());
+            mvc.perform(delete("/api/v1/session").header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+            assertEquals(401, codeFor(token));
+            // the ended session is tidied away at the next sign-in
+            mvc.perform(post("/api/v1/session").header("Authorization", "Bearer jwt-web-1")).andExpect(status().isCreated());
+            DMSSession s = ApiTestSessions.open();
+            try {
+                User u = s.findOne(User.class, "where oidcSubject = :a", Map.of("a", "pau_web"));
+                List<com.hitorro.base.objects.ApiToken> all = s.findAll(com.hitorro.base.objects.ApiToken.class);
+                long mine = all.stream().filter(t -> t.getUserId() == u.getId()).count();
+                assertEquals(1, mine);
+            } finally {
+                s.close();
+            }
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    @Test
+    void anUnmappedIdTokenGetsNoSession() throws Exception {
+        idp("jwt-web-stranger", Map.of("sub", "pau_nobody", "email", "nobody@example.test", "email_verified", true));
+        mvc.perform(post("/api/v1/session").header("Authorization", "Bearer jwt-web-stranger")).andExpect(status().isForbidden());
     }
 
     private int codeFor(String token) throws Exception {
@@ -228,11 +353,12 @@ class ApiAuthenticationTest {
             idp("jwt-boss", Map.of("sub", "oidc|boss", "email", "boss@example.test", "email_verified", true));
             assertEquals(200, codeFor("jwt-boss"));
             assertEquals(List.of("admin", "user"), rolesOf("boss@example.test"));
-            // unverified: refused, nothing created
+            // unverified: created (keyed by subject) without the address and without admin, even though it is listed
             idp("jwt-boss2", Map.of("sub", "oidc|boss2", "email", "boss2@example.test", "email_verified", false));
             provisioning(true, "boss2@example.test");
-            assertEquals(403, codeFor("jwt-boss2"));
+            assertEquals(200, codeFor("jwt-boss2"));
             assertNull(userByEmail("boss2@example.test"));
+            assertEquals(List.of("user"), rolesOfSubject("oidc|boss2"));
             // an existing user is upgraded when the address is listed later; never downgraded when it is removed
             provisioning(true);
             idp("jwt-plain", Map.of("sub", "oidc|plain", "email", "plain@example.test", "email_verified", true));

@@ -78,17 +78,17 @@ public class DmsApiSecurityConfiguration {
     @Bean
     public DmsUserMapper dmsUserMapper(DmsSessions sessions, ObjectProvider<DmsApiProperties> properties,
                                        ObjectProvider<DmsOidcProvisioner> provisioner) {
+        DmsApiProperties props = properties.getIfAvailable();
         DmsOidcProvisioner p = provisioner.getIfAvailable();
-        if (p == null) {
-            DmsApiProperties props = properties.getIfAvailable();
-            p = props == null ? null : new DmsOidcProvisioner(props.getOidc().getProvisioning());
+        if (p == null && props != null) {
+            p = new DmsOidcProvisioner(props.getOidc().getProvisioning());
         }
-        return new DmsUserMapper(sessions, p);
+        return new DmsUserMapper(sessions, p, props == null ? null : props.getOidc());
     }
 
     /**
      * Verifies JWTs of the configured issuer ({@code hitorro.dms.api.oidc.issuer-uri}, keys found through its OIDC
-     * discovery document) and, when {@code audience} is set, that the token was issued for this application. Created
+     * discovery document) and that the token was issued for this application ({@code audience}, required). Created
      * only when an issuer is configured and the application declares no decoder of its own.
      */
     @Bean
@@ -97,27 +97,79 @@ public class DmsApiSecurityConfiguration {
     public JwtDecoder dmsOidcJwtDecoder(DmsApiProperties properties) {
         DmsApiProperties.Oidc oidc = properties.getOidc();
         if (oidc.getAudience() == null || oidc.getAudience().isBlank()) {
-            org.slf4j.LoggerFactory.getLogger(DmsApiSecurityConfiguration.class).warn(
-                    "hitorro.dms.api.oidc.issuer-uri is set without audience: any token of the issuer is accepted;"
-                            + " set hitorro.dms.api.oidc.audience to this application's client id");
+            // fail closed: without it, an ID token the issuer made for any other application would sign in here
+            throw new IllegalStateException("hitorro.dms.api.oidc.issuer-uri is set without hitorro.dms.api.oidc.audience;"
+                    + " set it to this application's client id (for example dms)");
         }
         String issuer = oidc.getIssuerUri();
         OAuth2TokenValidator<Jwt> validator = oidcValidator(issuer, oidc.getAudience());
         // lazy: the issuer's discovery document is read at the first token (and retried after a failure), so the
         // DMS starts even when the issuer is briefly down
+        String backchannel = oidc.getBackchannelUrl();
         return new org.springframework.security.oauth2.jwt.SupplierJwtDecoder(() -> {
-            NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);
+            NimbusJwtDecoder decoder = backchannel == null || backchannel.isBlank()
+                    ? JwtDecoders.fromIssuerLocation(issuer)
+                    : NimbusJwtDecoder.withJwkSetUri(jwksThroughBackchannel(issuer, backchannel)).build();
             decoder.setJwtValidator(validator);
             return decoder;
         });
     }
 
-    /** timestamps and issuer, plus the audience when one is configured */
-    public static OAuth2TokenValidator<Jwt> oidcValidator(String issuer, String audience) {
-        OAuth2TokenValidator<Jwt> defaults = JwtValidators.createDefaultWithIssuer(issuer);
-        if (audience == null || audience.isBlank()) {
-            return defaults;
+    /**
+     * The issuer's JWKS URL, read from its discovery document at the back channel (the same provider on another
+     * origin, such as the site proxy's LAN port), with the URL's origin moved to the back channel. The document must
+     * name the configured issuer; tokens are still checked against it.
+     */
+    static String jwksThroughBackchannel(String issuer, String backchannel) {
+        try {
+            String base = trimSlash(backchannel.trim());
+            java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(10)).build();
+            java.net.http.HttpResponse<String> res = http.send(java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create(base + "/.well-known/openid-configuration"))
+                    .timeout(java.time.Duration.ofSeconds(10)).header("Accept", "application/json").GET().build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) {
+                throw new IllegalStateException("OIDC discovery at the back channel answered " + res.statusCode());
+            }
+            java.util.Map<String, Object> doc = com.nimbusds.jose.util.JSONObjectUtils.parse(res.body());
+            if (!trimSlash(issuer).equals(trimSlash(String.valueOf(doc.get("issuer"))))) {
+                throw new IllegalStateException("the discovery document at the back channel is for another issuer");
+            }
+            Object jwks = doc.get("jwks_uri");
+            if (!(jwks instanceof String j) || j.isBlank()) {
+                throw new IllegalStateException("the discovery document has no jwks_uri");
+            }
+            return rebase(j, base);
+        } catch (java.io.IOException | java.text.ParseException e) {
+            throw new IllegalStateException("OIDC discovery at the back channel failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("OIDC discovery at the back channel was interrupted", e);
         }
+    }
+
+    /** {@code uri} on the origin of {@code backchannel}, path and query kept. */
+    static String rebase(String uri, String backchannel) {
+        java.net.URI u = java.net.URI.create(uri);
+        java.net.URI b = java.net.URI.create(backchannel);
+        if (b.getScheme() == null || b.getHost() == null) {
+            throw new IllegalStateException("hitorro.dms.api.oidc.backchannel-url is not an absolute URL");
+        }
+        String origin = b.getScheme() + "://" + b.getHost() + (b.getPort() < 0 ? "" : ":" + b.getPort());
+        return origin + (u.getRawPath() == null ? "" : u.getRawPath()) + (u.getRawQuery() == null ? "" : "?" + u.getRawQuery());
+    }
+
+    private static String trimSlash(String v) {
+        return v.endsWith("/") ? v.substring(0, v.length() - 1) : v;
+    }
+
+    /** timestamps, issuer and audience (required) */
+    public static OAuth2TokenValidator<Jwt> oidcValidator(String issuer, String audience) {
+        if (audience == null || audience.isBlank()) {
+            throw new IllegalArgumentException("an audience is required");
+        }
+        OAuth2TokenValidator<Jwt> defaults = JwtValidators.createDefaultWithIssuer(issuer);
         OAuth2TokenValidator<Jwt> aud = jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "The audience is not " + audience, null));

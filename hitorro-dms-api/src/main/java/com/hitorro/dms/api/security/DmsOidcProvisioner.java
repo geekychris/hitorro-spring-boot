@@ -35,9 +35,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Creates the DMS user of a person on the first verified OIDC sign-in, and grants the admin role to configured
- * verified e-mail addresses. Only used when {@code hitorro.dms.api.oidc.provisioning.enabled} is set. Roles are only
- * ever added, never removed, so a configuration mistake cannot silently demote anybody.
+ * Creates the DMS user of a person on the first OIDC sign-in (keyed by the token's subject), and grants the admin role
+ * to configured verified e-mail addresses and to configured roles of the token's roles claim. Only used when
+ * {@code hitorro.dms.api.oidc.provisioning.enabled} is set. Roles are only ever added, never removed, so a configuration
+ * mistake cannot silently demote anybody. An unverified address is never stored and never makes anybody an admin.
  */
 public class DmsOidcProvisioner {
     static final String AdminRole = "admin";
@@ -73,12 +74,42 @@ public class DmsOidcProvisioner {
         return false;
     }
 
-    /**
-     * Creates and commits the user. Returns the existing user when a concurrent first sign-in of the same person won
-     * the race, and null when the address already belongs to somebody (the person is refused, not duplicated).
-     */
+    /** Whether the configured roles of the token's roles claim include one that makes the person an admin. */
+    public boolean isAdminRole(java.util.Collection<String> tokenRoles) {
+        if (tokenRoles == null) {
+            return false;
+        }
+        for (String want : settings.getAdminRoles()) {
+            if (want == null || want.isBlank()) {
+                continue;
+            }
+            for (String have : tokenRoles) {
+                if (have != null && have.trim().equalsIgnoreCase(want.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Admin by a verified, listed address or by a listed role of the token. */
+    public boolean isAdmin(String verifiedEmail, java.util.Collection<String> tokenRoles) {
+        return isAdminEmail(verifiedEmail) || isAdminRole(tokenRoles);
+    }
+
+    /** {@link #create(DMSSession, String, String, String, boolean)} with admin decided by the address alone. */
     public User create(DMSSession s, String subject, String email, String preferredUsername) {
-        if (!findByEmail(s, email).isEmpty()) {
+        return create(s, subject, email, preferredUsername, isAdminEmail(email));
+    }
+
+    /**
+     * Creates and commits the user. {@code verifiedEmail} is null when the token's address is not verified (the user
+     * is created without one). Returns the existing user when a concurrent first sign-in of the same person won the
+     * race, and null when the address already belongs to somebody (the person is refused, not duplicated).
+     */
+    public User create(DMSSession s, String subject, String verifiedEmail, String preferredUsername, boolean admin) {
+        String email = StringUtil.nullOrEmptyString(verifiedEmail) ? null : verifiedEmail;
+        if (email != null && !findByEmail(s, email).isEmpty()) {
             return null;
         }
         String name = uniqueName(s, deriveName(preferredUsername, email, subject));
@@ -91,7 +122,7 @@ public class DmsOidcProvisioner {
         for (String r : settings.getDefaultRoles()) {
             addRole(s, roles, r);
         }
-        if (isAdminEmail(email)) {
+        if (admin) {
             addRole(s, roles, AdminRole);
         }
         u.setRoles(roles);
@@ -113,7 +144,12 @@ public class DmsOidcProvisioner {
 
     /** Adds the admin role to a user whose verified address is configured as an admin. Returns whether it changed. */
     public boolean grantAdminIfListed(DMSSession s, User user, String email) {
-        if (!isAdminEmail(email) || user.hasRole(AdminRole)) {
+        return isAdminEmail(email) && grantAdmin(s, user);
+    }
+
+    /** Adds the admin role to the user. Returns whether it changed. */
+    public boolean grantAdmin(DMSSession s, User user) {
+        if (user.hasRole(AdminRole)) {
             return false;
         }
         Set<Role> roles = new HashSet<>();

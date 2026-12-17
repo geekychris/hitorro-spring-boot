@@ -50,10 +50,24 @@ class DmsOidcProvisionerTest {
     }
 
     @Test
+    void adminRolesMatchOnlyConfiguredRoles() {
+        DmsApiProperties.Provisioning p = new DmsApiProperties.Provisioning();
+        DmsOidcProvisioner provisioner = new DmsOidcProvisioner(p);
+        assertFalse(provisioner.isAdminRole(List.of("admin")), "no admin roles configured: nobody");
+        p.setAdminRoles(List.of("admin"));
+        assertTrue(provisioner.isAdminRole(List.of("viewer", "Admin")));
+        assertFalse(provisioner.isAdminRole(List.of("viewer", "administrator")));
+        assertFalse(provisioner.isAdminRole(null));
+        assertFalse(provisioner.isAdmin(null, List.of("viewer")));
+    }
+
+    @Test
     void defaultsAreOffAndLeastPrivilege() {
         DmsApiProperties.Provisioning p = new DmsApiProperties().getOidc().getProvisioning();
         assertFalse(p.isEnabled());
         assertEquals(List.of("user"), p.getDefaultRoles());
         assertTrue(p.getAdminEmails().isEmpty());
+        assertTrue(p.getAdminRoles().isEmpty());
+        assertFalse(new DmsApiProperties().getOidc().isTrustEmail());
     }
 }
