@@ -53,13 +53,16 @@ public class CommandRegistrationManager implements InitializingBean {
         
         CommandRegistry registry = CommandRegistry.getRegistry();
         List<ServiceWrapper> services = serviceContextManager.getAllServices();
+        if (services == null) {
+            services = java.util.Collections.emptyList();
+        }
         
         int totalCommands = 0;
         java.util.Collection<com.hitorro.util.commandandcontrol.Command> commandsBefore = registry.getCommands();
         int beforeCount = commandsBefore != null ? commandsBefore.size() : 0;
         
         for (ServiceWrapper sw : services) {
-            Object serviceObject = sw.getServiceObject();
+            Object serviceObject = sw != null ? sw.getServiceObject() : null;
             if (serviceObject != null) {
                 try {
                     // Register all @CommandDef methods from this service
@@ -87,7 +90,7 @@ public class CommandRegistrationManager implements InitializingBean {
             int count = 0;
             for (com.hitorro.util.commandandcontrol.Command cmd : commandsAfter) {
                 if (count >= 5) break;  // Show first 5
-                logger.info("    - {}", cmd.toString());
+                logger.info("    - {}", cmd);
                 count++;
             }
             if (afterCount > 5) {

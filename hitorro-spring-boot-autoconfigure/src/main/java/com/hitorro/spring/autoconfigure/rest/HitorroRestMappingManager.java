@@ -75,12 +75,16 @@ public class HitorroRestMappingManager {
         logger.info("Discovering Hitorro REST endpoints from loaded commands...");
         
         CommandRegistry registry = CommandRegistry.getRegistry();
-        Collection<Command> commands = registry.getCommands();
+        Collection<Command> registered = registry.getCommands();
+        Collection<Command> commands = registered != null ? registered : Collections.emptyList();
         
         int externalCount = 0;
         int internalCount = 0;
         
         for (Command command : commands) {
+            if (command == null) {
+                continue;
+            }
             RestOperations[] operations = command.getRestOperations();
             if (operations != null && operations.length > 0) {
                 String path = command.getCommand();
