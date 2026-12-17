@@ -100,7 +100,7 @@ public final class Dtos {
     public record SearchHitDto(
             @Schema(description = "The newest version of the object") ObjectDto object,
             @Schema(description = "About 200 characters around the match; HTML safe: all text is escaped and the only markup is <mark> around the matched words. "
-                    + "Taken from the extracted text of the content, else the title, name or note.", example = "the <mark>payment</mark> terms are net 30")
+                    + "Taken from the extracted text of the content (only when the caller may read it), else the title, name or note.", example = "the <mark>payment</mark> terms are net 30")
             String snippet,
             @Schema(description = "Folder path the object is filed in (a folder: its own path); null when it is not in a folder", example = "/Contracts/2026")
             String path,

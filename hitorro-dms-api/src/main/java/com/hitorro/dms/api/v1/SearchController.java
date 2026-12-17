@@ -54,7 +54,7 @@ public class SearchController {
             description = "Full-text search over the title, name, note and the extracted text of the newest version's content "
                     + "(txt, html, docx and pdf; the PDF rendition when the content itself has no text), with filters. Every word must occur; "
                     + "\"a phrase in quotes\" must occur as adjacent words. Filters combine with AND. Only objects the caller may browse are "
-                    + "returned or counted. Each hit has a snippet (HTML escaped, matches in <mark>) and the folder path. "
+                    + "returned or counted, and words inside a file only find it for a caller who may read the file (browse alone finds the title, name and note). Each hit has a snippet (HTML escaped, matches in <mark>) and the folder path. "
                     + "Dates are ISO-8601 instants (2026-12-01T00:00:00Z) or plain dates (2026-12-01; a to date is inclusive of that day, UTC).",
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "400", description = "A bad page, size, sort, type or date"),
                     @ApiResponse(responseCode = "404", description = "folder is unknown or not visible to the caller")})
@@ -126,7 +126,7 @@ public class SearchController {
             responses = {@ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "403", description = "not an administrator")})
     public ReindexResultDto reindex(HttpServletRequest request) {
         DMSSession session = DmsSessionFilter.session(request);
-        if (!session.getPrincipal().isAdmin()) {
+        if (!session.getPrincipal().isAdmin() || session.getPrincipal().isAnonymous()) {
             throw new ForbiddenException();
         }
         return new ReindexResultDto(SearchIndexer.reindexAll());
