@@ -35,6 +35,13 @@ public class DmsApiProperties {
     /** Page size when a list request gives none. */
     private int defaultPageSize = 50;
 
+    /** OIDC sign-in (single sign-on); everything in it is off unless configured. */
+    private final Oidc oidc = new Oidc();
+
+    public Oidc getOidc() {
+        return oidc;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -57,5 +64,72 @@ public class DmsApiProperties {
 
     public void setDefaultPageSize(int defaultPageSize) {
         this.defaultPageSize = defaultPageSize;
+    }
+
+    /** {@code hitorro.dms.api.oidc.*}: how JWTs of the site's identity provider are verified and mapped to users. */
+    public static class Oidc {
+        /**
+         * Issuer of the identity provider (for example {@code https://auth.hitorro.com}). When set, and the host
+         * application declares no {@code JwtDecoder} of its own, the API verifies JWTs against this issuer's keys.
+         * One issuer only: {@code User.oidcSubject} is not scoped by issuer.
+         */
+        private String issuerUri;
+        /** Audience (the client id, for example {@code dms}) a JWT must carry. Not checked when empty. */
+        private String audience;
+        private final Provisioning provisioning = new Provisioning();
+
+        public String getIssuerUri() {
+            return issuerUri;
+        }
+
+        public void setIssuerUri(String issuerUri) {
+            this.issuerUri = issuerUri;
+        }
+
+        public String getAudience() {
+            return audience;
+        }
+
+        public void setAudience(String audience) {
+            this.audience = audience;
+        }
+
+        public Provisioning getProvisioning() {
+            return provisioning;
+        }
+    }
+
+    /** {@code hitorro.dms.api.oidc.provisioning.*}: creating a DMS user on the first verified sign-in. */
+    public static class Provisioning {
+        /** Create a user for a person the DMS does not know yet. Needs a verified e-mail address. Off by default. */
+        private boolean enabled = false;
+        /** Roles of a created user. */
+        private java.util.List<String> defaultRoles = new java.util.ArrayList<>(java.util.List.of("user"));
+        /** Verified e-mail addresses (case-insensitive) that get the admin role. Roles are only ever added. */
+        private java.util.List<String> adminEmails = new java.util.ArrayList<>();
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public java.util.List<String> getDefaultRoles() {
+            return defaultRoles;
+        }
+
+        public void setDefaultRoles(java.util.List<String> defaultRoles) {
+            this.defaultRoles = defaultRoles;
+        }
+
+        public java.util.List<String> getAdminEmails() {
+            return adminEmails;
+        }
+
+        public void setAdminEmails(java.util.List<String> adminEmails) {
+            this.adminEmails = adminEmails;
+        }
     }
 }

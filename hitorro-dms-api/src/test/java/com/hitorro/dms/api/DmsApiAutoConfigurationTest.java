@@ -43,4 +43,14 @@ class DmsApiAutoConfigurationTest {
         runner.withPropertyValues("hitorro.dms.api.enabled=false")
                 .run(ctx -> assertThat(ctx).doesNotHaveBean(ObjectsController.class));
     }
+
+    @Test
+    void oidcPropertiesBindWithSafeDefaults() {
+        DmsApiProperties p = new DmsApiProperties();
+        assertThat(p.getOidc().getIssuerUri()).isNull();
+        assertThat(p.getOidc().getProvisioning().isEnabled()).isFalse();
+        assertThat(p.getOidc().getProvisioning().getDefaultRoles()).containsExactly("user");
+        runner.withPropertyValues("hitorro.dms.api.oidc.issuer-uri=https://auth.example.test")
+                .run(ctx -> assertThat(ctx).doesNotHaveBean(ObjectsController.class));
+    }
 }

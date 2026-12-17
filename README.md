@@ -469,6 +469,20 @@ The public-spec security chain follows that property and runs ahead of the appli
 `Ordered.HIGHEST_PRECEDENCE + 10`), matching only those URLs. There is no `/api/v1/openapi`. The spec is **public by design**: it describes the API and holds no data, and
 clients need it to generate code before they have a token, so it is readable without credentials. A request that sends
 a DMS API token (or OIDC JWT) as a bearer token gets the same 200. Everything under `/api/v1/**` still requires a token.
+
+#### Single sign-on (OIDC) and first-sign-in provisioning
+
+```yaml
+hitorro.dms.api.oidc:
+  issuer-uri: https://auth.hitorro.com   # builds a JwtDecoder unless the app declares one
+  audience: dms                          # the token's aud must contain it
+  provisioning:
+    enabled: true                        # create a user on the first verified sign-in (default false)
+    default-roles: [user]
+    admin-emails: [admin@example.com]    # verified addresses that also get "admin" (grant-only)
+```
+
+See ADR 0001 (HITORRO-103 addendum). API tokens keep working unchanged.
 A copy is committed as `hitorro-dms-api/openapi/dms-v1.yaml`.
 
 `created` of a document's contents list (`GET /api/v1/objects/{guid}/contents`) is a full ISO-8601 timestamp. basedms

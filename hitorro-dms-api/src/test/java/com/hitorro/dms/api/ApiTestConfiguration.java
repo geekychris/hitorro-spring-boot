@@ -62,6 +62,13 @@ public class ApiTestConfiguration {
         return new DmsApiProperties();
     }
 
+    /** tests switch provisioning on and off through the properties; the test database has no triggers to set guids */
+    @Bean
+    com.hitorro.dms.api.security.DmsOidcProvisioner dmsOidcProvisioner(DmsApiProperties properties) {
+        return new com.hitorro.dms.api.security.DmsOidcProvisioner(properties.getOidc().getProvisioning(),
+                o -> com.hitorro.base.objects.ApiTestObjects.initRoot((com.hitorro.base.objects.VersionableObject) o));
+    }
+
     @Bean
     DmsSessions dmsSessions() {
         return new DmsSessions(com.hitorro.basedms.session.ApiTestSessions::open);

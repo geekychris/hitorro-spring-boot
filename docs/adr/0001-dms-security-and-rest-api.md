@@ -175,6 +175,21 @@ API (`listObjectAcl`, `createLabel`). springdoc's inferred ids are numbered per 
 is added, which breaks generated clients. `OperationIdsTest` enforces it; renaming an id is a breaking change. The
 renames are listed in the README.
 
+## Addendum: site single sign-on and first-sign-in provisioning (HITORRO-103)
+
+The API can verify the site's identity provider on its own and create users on first sign-in. All of it is off by
+default (`hitorro.dms.api.oidc.*`):
+
+- `issuer-uri` (e.g. `https://auth.hitorro.com`): when set and the host declares no `JwtDecoder`, the API builds one
+  from the issuer's discovery document. `audience` (the client id, `dms`) must be among the token's `aud`.
+- `provisioning.enabled`: a verified JWT for a person the DMS does not know creates a user (name from
+  `preferred_username`, else the e-mail local part, suffixed `-2`, `-3` on a clash) with `provisioning.default-roles`
+  (default `user`). Needs `email_verified=true`; an e-mail address that already belongs to a user is refused, not
+  duplicated or rebound. `provisioning.admin-emails` (verified, case-insensitive) also get `admin`; roles are only ever
+  added at sign-in, never removed.
+- API tokens (`hdms_`) are untouched. One issuer only: `oidcSubject` is not issuer-scoped (a second site such as
+  Orlando is a separate deployment with its own issuer).
+
 ## Out of scope (later)
 
 Per-object ACLs, labels, check-out, folders as a tree and renditions in the API.

@@ -33,16 +33,28 @@ import java.util.Optional;
 /**
  * Maps an OIDC identity to a DMS {@link User}: first by the OIDC subject, then by e-mail address, and only when the
  * provider says the address is verified (an unverified address could take over somebody else's account). The first
- * match by e-mail binds the subject to the user, so the e-mail address is not needed afterwards. No user is created.
+ * match by e-mail binds the subject to the user, so the e-mail address is not needed afterwards. A user is created only when a provisioner is enabled.
  */
 public class DmsUserMapper {
     private final DmsSessions sessions;
 
+    private final DmsOidcProvisioner provisioner;
+
     public DmsUserMapper(DmsSessions sessions) {
+        this(sessions, null);
+    }
+
+    /** With a provisioner that is enabled, a verified person nobody knows yet gets a user (see {@link DmsOidcProvisioner}). */
+    public DmsUserMapper(DmsSessions sessions, DmsOidcProvisioner provisioner) {
         this.sessions = sessions;
+        this.provisioner = provisioner;
     }
 
     public Optional<DMSPrincipal> map(String subject, String email, boolean emailVerified) {
+        return map(subject, email, emailVerified, null);
+    }
+
+    public Optional<DMSPrincipal> map(String subject, String email, boolean emailVerified, String preferredUsername) {
         if (StringUtil.nullOrEmptyString(subject)) {
             return Optional.empty();
         }
@@ -61,6 +73,16 @@ public class DmsUserMapper {
                     s.saveOrUpdate(user);
                     s.commit();
                 }
+            }
+            boolean provisioning = provisioner != null && provisioner.enabled() && emailVerified
+                    && !StringUtil.nullOrEmptyString(email);
+            if (user == null && provisioning) {
+                user = provisioner.create(s, subject, email, preferredUsername);
+                if (user != null && !subject.equals(user.getOidcSubject())) {
+                    return Optional.empty();
+                }
+            } else if (user != null && provisioning && user.isActive()) {
+                provisioner.grantAdminIfListed(s, user, email);
             }
             if (user == null || !user.isActive()) {
                 return Optional.empty();

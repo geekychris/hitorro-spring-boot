@@ -24,12 +24,15 @@ package com.hitorro.dms.api;
 import com.hitorro.dms.api.security.ApiTokenAuthenticationProvider;
 import com.hitorro.dms.api.security.DmsAuthentication;
 import com.hitorro.dms.api.security.DmsJwtAuthenticationConverter;
+import com.hitorro.dms.api.security.DmsOidcProvisioner;
 import com.hitorro.dms.api.security.DmsSessions;
 import com.hitorro.dms.api.security.DmsUserMapper;
 import com.hitorro.dms.api.web.DmsSessionFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -43,7 +46,15 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
@@ -65,8 +76,41 @@ public class DmsApiSecurityConfiguration {
     static final String Forbidden = "{\"error\":\"forbidden\",\"message\":\"Not permitted\"}";
 
     @Bean
-    public DmsUserMapper dmsUserMapper(DmsSessions sessions) {
-        return new DmsUserMapper(sessions);
+    public DmsUserMapper dmsUserMapper(DmsSessions sessions, ObjectProvider<DmsApiProperties> properties,
+                                       ObjectProvider<DmsOidcProvisioner> provisioner) {
+        DmsOidcProvisioner p = provisioner.getIfAvailable();
+        if (p == null) {
+            DmsApiProperties props = properties.getIfAvailable();
+            p = props == null ? null : new DmsOidcProvisioner(props.getOidc().getProvisioning());
+        }
+        return new DmsUserMapper(sessions, p);
+    }
+
+    /**
+     * Verifies JWTs of the configured issuer ({@code hitorro.dms.api.oidc.issuer-uri}, keys found through its OIDC
+     * discovery document) and, when {@code audience} is set, that the token was issued for this application. Created
+     * only when an issuer is configured and the application declares no decoder of its own.
+     */
+    @Bean
+    @ConditionalOnMissingBean(JwtDecoder.class)
+    @ConditionalOnProperty(prefix = "hitorro.dms.api.oidc", name = "issuer-uri")
+    public JwtDecoder dmsOidcJwtDecoder(DmsApiProperties properties) {
+        DmsApiProperties.Oidc oidc = properties.getOidc();
+        NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(oidc.getIssuerUri());
+        decoder.setJwtValidator(oidcValidator(oidc.getIssuerUri(), oidc.getAudience()));
+        return decoder;
+    }
+
+    /** timestamps and issuer, plus the audience when one is configured */
+    public static OAuth2TokenValidator<Jwt> oidcValidator(String issuer, String audience) {
+        OAuth2TokenValidator<Jwt> defaults = JwtValidators.createDefaultWithIssuer(issuer);
+        if (audience == null || audience.isBlank()) {
+            return defaults;
+        }
+        OAuth2TokenValidator<Jwt> aud = jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "The audience is not " + audience, null));
+        return new DelegatingOAuth2TokenValidator<>(defaults, aud);
     }
 
     /**

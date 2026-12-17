@@ -41,7 +41,7 @@ public class DmsJwtAuthenticationConverter implements Converter<Jwt, AbstractAut
     public AbstractAuthenticationToken convert(Jwt jwt) {
         String email = jwt.getClaimAsString("email");
         Boolean verified = jwt.getClaimAsBoolean("email_verified");
-        return mapper.map(jwt.getSubject(), email, Boolean.TRUE.equals(verified))
+        return mapper.map(jwt.getSubject(), email, Boolean.TRUE.equals(verified), jwt.getClaimAsString("preferred_username"))
                 .map(p -> (AbstractAuthenticationToken) DmsAuthentication.of(p, "jwt"))
                 .orElseGet(() -> DmsAuthentication.unmapped("jwt"));
     }

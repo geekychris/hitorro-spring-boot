@@ -57,6 +57,8 @@ class ApiAuthenticationTest {
     private static final ApiFixture fixture = new ApiFixture();
     @Autowired
     WebApplicationContext context;
+    @Autowired
+    DmsApiProperties properties;
     private MockMvc mvc;
 
     @BeforeAll
@@ -166,6 +168,137 @@ class ApiAuthenticationTest {
     void securityHeadersAndNoSession() throws Exception {
         mvc.perform(get("/api/v1/objects").header("Authorization", "Bearer " + fixture.aliceToken))
                 .andExpect(request().sessionAttributeDoesNotExist("SPRING_SECURITY_CONTEXT"));
+    }
+
+    private void provisioning(boolean on, String... adminEmails) {
+        DmsApiProperties.Provisioning p = properties.getOidc().getProvisioning();
+        p.setEnabled(on);
+        p.setAdminEmails(new java.util.ArrayList<>(List.of(adminEmails)));
+    }
+
+    private int codeFor(String token) throws Exception {
+        return mvc.perform(get("/api/v1/objects").header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus();
+    }
+
+    private static User userByEmail(String email) {
+        DMSSession s = ApiTestSessions.open();
+        try {
+            List<User> all = s.findAll(User.class, "where lower(_emailAddress) = :a", Map.of("a", email.toLowerCase()));
+            return all.isEmpty() ? null : all.get(0);
+        } finally {
+            s.close();
+        }
+    }
+
+    private static List<String> rolesOf(String email) {
+        DMSSession s = ApiTestSessions.open();
+        try {
+            List<User> all = s.findAll(User.class, "where lower(_emailAddress) = :a", Map.of("a", email.toLowerCase()));
+            List<String> names = new java.util.ArrayList<>();
+            all.get(0).getRoles().forEach(r -> names.add(r.getName()));
+            java.util.Collections.sort(names);
+            return names;
+        } finally {
+            s.close();
+        }
+    }
+
+    @Test
+    void firstVerifiedJwtCreatesUserWithDefaultRole() throws Exception {
+        provisioning(true);
+        try {
+            idp("jwt-new-1", Map.of("sub", "oidc|newbie", "email", "newbie@example.test", "email_verified", true,
+                    "preferred_username", "newbie"));
+            assertEquals(200, codeFor("jwt-new-1"));
+            User u = userByEmail("newbie@example.test");
+            assertNotNull(u);
+            assertEquals("oidc|newbie", u.getOidcSubject());
+            assertEquals("newbie", u.getName());
+            assertTrue(u.isActive());
+            assertEquals(List.of("user"), rolesOf("newbie@example.test"));
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    @Test
+    void adminEmailGetsAdminRoleOthersDoNot() throws Exception {
+        provisioning(true, "Boss@Example.test");
+        try {
+            idp("jwt-boss", Map.of("sub", "oidc|boss", "email", "boss@example.test", "email_verified", true));
+            assertEquals(200, codeFor("jwt-boss"));
+            assertEquals(List.of("admin", "user"), rolesOf("boss@example.test"));
+            // unverified: refused, nothing created
+            idp("jwt-boss2", Map.of("sub", "oidc|boss2", "email", "boss2@example.test", "email_verified", false));
+            provisioning(true, "boss2@example.test");
+            assertEquals(403, codeFor("jwt-boss2"));
+            assertNull(userByEmail("boss2@example.test"));
+            // an existing user is upgraded when the address is listed later; never downgraded when it is removed
+            provisioning(true);
+            idp("jwt-plain", Map.of("sub", "oidc|plain", "email", "plain@example.test", "email_verified", true));
+            assertEquals(200, codeFor("jwt-plain"));
+            assertEquals(List.of("user"), rolesOf("plain@example.test"));
+            provisioning(true, "plain@example.test");
+            assertEquals(200, codeFor("jwt-plain"));
+            assertEquals(List.of("admin", "user"), rolesOf("plain@example.test"));
+            provisioning(true);
+            assertEquals(200, codeFor("jwt-plain"));
+            assertEquals(List.of("admin", "user"), rolesOf("plain@example.test"));
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    @Test
+    void provisioningOffByDefaultKeepsTodays403() throws Exception {
+        idp("jwt-off", Map.of("sub", "oidc|off", "email", "off@example.test", "email_verified", true));
+        assertEquals(403, codeFor("jwt-off"));
+        assertNull(userByEmail("off@example.test"));
+        assertFalse(new DmsApiProperties().getOidc().getProvisioning().isEnabled());
+    }
+
+    @Test
+    void provisionedUserNameClashAndRepeatSignIn() throws Exception {
+        provisioning(true);
+        try {
+            idp("jwt-c1", Map.of("sub", "oidc|c1", "email", "c1@example.test", "email_verified", true, "preferred_username", "twin"));
+            idp("jwt-c2", Map.of("sub", "oidc|c2", "email", "c2@example.test", "email_verified", true, "preferred_username", "twin"));
+            assertEquals(200, codeFor("jwt-c1"));
+            assertEquals(200, codeFor("jwt-c2"));
+            assertEquals(200, codeFor("jwt-c1"));
+            assertEquals("twin", userByEmail("c1@example.test").getName());
+            assertEquals("twin-2", userByEmail("c2@example.test").getName());
+            // another identity with an address that is taken is refused, not duplicated, and does not rebind
+            idp("jwt-c3", Map.of("sub", "oidc|c3", "email", "c1@example.test", "email_verified", true));
+            assertEquals(403, codeFor("jwt-c3"));
+            assertEquals("oidc|c1", userByEmail("c1@example.test").getOidcSubject());
+            // an inactive user stays refused
+            DMSSession s = ApiTestSessions.open();
+            try {
+                User u = userByEmail("c2@example.test");
+                User loaded = (User) s.getSingleObjectById(User.class, u.getId());
+                loaded.setState(2);
+                s.saveOrUpdate(loaded);
+                s.commit();
+            } finally {
+                s.close();
+            }
+            assertEquals(403, codeFor("jwt-c2"));
+        } finally {
+            provisioning(false);
+        }
+    }
+
+    @Test
+    void apiTokenStillWorksWithOidcConfigured() throws Exception {
+        provisioning(true, "alice@example.test");
+        try {
+            assertEquals(200, codeFor(fixture.aliceToken));
+            assertEquals(401, codeFor(fixture.revokedToken));
+            assertEquals(401, codeFor(fixture.expiredToken));
+        } finally {
+            provisioning(false);
+        }
     }
 
     private static String subjectOf(String name) {
