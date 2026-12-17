@@ -1209,6 +1209,55 @@ paths:
                 $ref: "#/components/schemas/ReindexResultDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/admin/files/orphan-sweep:
+    post:
+      tags:
+      - admin
+      summary: Find and remove orphaned files in the file stores
+      description: "Lists the files in the file stores that no content row references,\
+        \ with their count and size. A dry run unless delete=true; then those files\
+        \ are deleted (each is checked against the database again just before). Files\
+        \ younger than minAgeMinutes (default and minimum 60) are never touched, so\
+        \ uploads in progress are safe. Rows are never changed. Administrators only\
+        \ (403 otherwise); minAgeMinutes below 60 is a 400."
+      operationId: sweepOrphanFiles
+      parameters:
+      - name: delete
+        in: query
+        description: true deletes the orphans; the default only reports them
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: minAgeMinutes
+        in: query
+        description: Only files at least this old are considered (minimum 60)
+        required: false
+        schema:
+          type: integer
+          format: int64
+          default: 60
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrphanSweepResultDto"
+        "400":
+          description: minAgeMinutes is below 60
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrphanSweepResultDto"
+        "403":
+          description: not an administrator
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrphanSweepResultDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/acls:
     get:
       tags:

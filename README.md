@@ -530,6 +530,15 @@ is the folder the object is filed in. The caller gets, and the `total` counts, o
 
 `POST /api/v1/admin/search/reindex` (`reindexSearch`, administrators) rebuilds the index from the database.
 
+### Deleting files and the orphan sweep (HITORRO-106, basedms 4.9.0)
+
+Deleting an object, version or rendition now deletes its content files from File stores after the commit (a failure is
+recorded and retried; a file shared by several rows stays until the last reference goes).
+`POST /api/v1/admin/files/orphan-sweep?delete=false&minAgeMinutes=60` (`sweepOrphanFiles`, administrators only: 401
+anonymous, 403 otherwise) lists the files no content row references, with count and size per store. It is a **dry run
+unless `delete=true`**. Files younger than `minAgeMinutes` are never touched; the default and the minimum is 60 and a
+smaller value is a 400. See basedms `docs/file-deletion-and-orphan-sweep.md`.
+
 ```yaml
 hitorro.dms.api.search:
   index-path: /var/lib/dms/search   # empty: in memory, empty after every restart

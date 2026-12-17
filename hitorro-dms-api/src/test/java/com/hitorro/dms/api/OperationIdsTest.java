@@ -129,8 +129,8 @@ class OperationIdsTest {
 
     @Test
     void searchOperationsAreInTheSpecAndDeclared() throws Exception {
-        assertTrue(specIds().containsAll(List.of("searchObjects", "reindexSearch")), "spec: " + specIds());
-        assertTrue(declaredIds().containsAll(List.of("searchObjects", "reindexSearch")), "declared: " + declaredIds());
+        assertTrue(specIds().containsAll(List.of("searchObjects", "reindexSearch", "sweepOrphanFiles")), "spec: " + specIds());
+        assertTrue(declaredIds().containsAll(List.of("searchObjects", "reindexSearch", "sweepOrphanFiles")), "declared: " + declaredIds());
     }
 
     @Test

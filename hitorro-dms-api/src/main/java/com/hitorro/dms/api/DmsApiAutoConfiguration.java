@@ -47,7 +47,7 @@ import org.springframework.context.annotation.Import;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "hitorro.dms.api", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(DmsApiProperties.class)
-@Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class, com.hitorro.dms.api.v1.PrimaryContentController.class, com.hitorro.dms.api.v1.SearchController.class, DmsSearchConfiguration.class,
+@Import({DmsApiSecurityConfiguration.class, DmsApiOpenApiConfiguration.class, ObjectsController.class, VersionsController.class, ContentsController.class, FoldersController.class, FilingController.class, RenditionsController.class, com.hitorro.dms.api.v1.PrimaryContentController.class, com.hitorro.dms.api.v1.SearchController.class, com.hitorro.dms.api.v1.AdminFilesController.class, DmsSearchConfiguration.class,
         com.hitorro.dms.api.v1.AclController.class, com.hitorro.dms.api.v1.LabelsController.class, com.hitorro.dms.api.v1.AuditController.class,
         com.hitorro.dms.api.v1.ChildrenController.class, com.hitorro.dms.api.v1.StructureController.class,
         com.hitorro.dms.api.v1.AssembliesController.class, com.hitorro.dms.api.v1.LifecycleController.class,

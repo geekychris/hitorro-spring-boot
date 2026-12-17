@@ -120,6 +120,26 @@ public final class Dtos {
     public record ReindexResultDto(@Schema(description = "How many objects were indexed") int indexed) {
     }
 
+    @Schema(description = "Outcome of an orphan file sweep (HITORRO-106)")
+    public record OrphanSweepResultDto(
+            @Schema(description = "true when nothing was deleted (the default)") boolean dryRun,
+            @Schema(description = "Files younger than this are never touched") long minAgeMinutes,
+            @Schema(description = "Files scanned in all file stores") long scanned,
+            @Schema(description = "Files no content row references and that are old enough") long orphanCount,
+            @Schema(description = "Their total size in bytes") long orphanBytes,
+            @Schema(description = "Unreferenced files skipped because they are younger than the minimum age") long skippedTooNew,
+            @Schema(description = "Files deleted (0 for a dry run)") long deletedCount,
+            @Schema(description = "Bytes deleted") long deletedBytes,
+            @Schema(description = "Files that could not be deleted") long failedCount,
+            List<OrphanStoreDto> stores,
+            @Schema(description = "Up to 1000 orphan files as store:relative/path") List<String> sample) {
+    }
+
+    @Schema(description = "One file store of an orphan sweep")
+    public record OrphanStoreDto(String store, long scanned, long orphanCount, long orphanBytes, long skippedTooNew,
+                                 long deletedCount, long deletedBytes, long failedCount) {
+    }
+
     @Schema(description = "Create an object")
     public record CreateObjectRequest(
             @Schema(description = "document or folder", example = "document", requiredMode = Schema.RequiredMode.REQUIRED) String type,
