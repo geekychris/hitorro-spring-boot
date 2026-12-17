@@ -52,6 +52,7 @@ import java.util.concurrent.ConcurrentHashMap;
         com.hitorro.dms.api.v1.ChildrenController.class, com.hitorro.dms.api.v1.StructureController.class,
         com.hitorro.dms.api.v1.AssembliesController.class, com.hitorro.dms.api.v1.LifecycleController.class,
         com.hitorro.dms.api.v1.ObjectAssembliesController.class, com.hitorro.dms.api.v1.TransformationsController.class,
+        com.hitorro.dms.api.v1.SessionController.class,
         ApiExceptionHandler.class})
 public class ApiTestConfiguration {
     /** the "identity provider": bearer string -> claims */
@@ -60,6 +61,13 @@ public class ApiTestConfiguration {
     @Bean
     DmsApiProperties dmsApiProperties() {
         return new DmsApiProperties();
+    }
+
+    /** tests switch provisioning on and off through the properties; the test database has no triggers to set guids */
+    @Bean
+    com.hitorro.dms.api.security.DmsOidcProvisioner dmsOidcProvisioner(DmsApiProperties properties) {
+        return new com.hitorro.dms.api.security.DmsOidcProvisioner(properties.getOidc().getProvisioning(),
+                o -> com.hitorro.base.objects.ApiTestObjects.initRoot((com.hitorro.base.objects.VersionableObject) o));
     }
 
     @Bean

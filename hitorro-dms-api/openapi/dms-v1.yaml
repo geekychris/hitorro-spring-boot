@@ -229,6 +229,46 @@ paths:
                 $ref: "#/components/schemas/RenditionDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/session:
+    post:
+      tags:
+      - session
+      summary: Exchange a single sign-on ID token for a DMS session token
+      description: "The bearer must be a verified OIDC JWT (an API token gets 403).\
+        \ Returns an hdms_ token for the signed-in user that expires after the configured\
+        \ session lifetime, and who that user is."
+      operationId: createSession
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SessionDto"
+        "403":
+          description: "An API token, or a verified identity with no DMS account"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SessionDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+    delete:
+      tags:
+      - session
+      summary: End the web session whose token is the bearer
+      description: "Revokes the presented session token. 400 for any other credential:\
+        \ API tokens are revoked with the token tools, and an ID token has no session."
+      operationId: deleteSession
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Not a web session token
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/objects:
     get:
       tags:

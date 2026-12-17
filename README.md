@@ -469,6 +469,29 @@ The public-spec security chain follows that property and runs ahead of the appli
 `Ordered.HIGHEST_PRECEDENCE + 10`), matching only those URLs. There is no `/api/v1/openapi`. The spec is **public by design**: it describes the API and holds no data, and
 clients need it to generate code before they have a token, so it is readable without credentials. A request that sends
 a DMS API token (or OIDC JWT) as a bearer token gets the same 200. Everything under `/api/v1/**` still requires a token.
+
+#### Single sign-on (OIDC) and first-sign-in provisioning
+
+```yaml
+hitorro.dms.api.oidc:
+  issuer-uri: https://auth.hitorro.com   # builds a JwtDecoder unless the app declares one
+  audience: dms                          # required with issuer-uri (the app does not start without it)
+  backchannel-url: https://auth.hitorro.com:8443  # optional: where the server reads discovery/JWKS (site proxy LAN port)
+  trust-email: true                      # the issuer's addresses are set by its admins (cloud-stack Access sends no email_verified)
+  roles-claim: roles                     # default
+  session-ttl: 8h                        # lifetime of the session token POST /api/v1/session issues (default 8h)
+  provisioning:
+    enabled: true                        # create a user on the first sign-in, keyed by sub (default false)
+    default-roles: [user]
+    admin-roles: [admin]                 # roles-claim values that also get "admin" (grant-only)
+    admin-emails: [admin@example.com]    # verified addresses that also get "admin" (grant-only)
+```
+
+`POST /api/v1/session` with a verified ID token as the bearer answers 201 with an `hdms_` session token (named
+`web sign-in`, expiring after `session-ttl`) and the user (`name`, `displayName`, `roles`); an API token gets 403, so a
+token cannot mint another. `DELETE /api/v1/session` with that session token revokes it (400 for any other credential).
+The web UI uses this because the site's ID tokens live five minutes and come without a refresh token.
+See ADR 0001 (HITORRO-103 addendum). API tokens keep working unchanged.
 A copy is committed as `hitorro-dms-api/openapi/dms-v1.yaml`.
 
 `created` of a document's contents list (`GET /api/v1/objects/{guid}/contents`) is a full ISO-8601 timestamp. basedms
