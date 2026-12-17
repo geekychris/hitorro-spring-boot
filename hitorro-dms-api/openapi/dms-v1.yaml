@@ -1218,8 +1218,10 @@ paths:
         \ with their count and size. A dry run unless delete=true; then those files\
         \ are deleted (each is checked against the database again just before). Files\
         \ younger than minAgeMinutes (default and minimum 60) are never touched, so\
-        \ uploads in progress are safe. Rows are never changed. Administrators only\
-        \ (403 otherwise); minAgeMinutes below 60 is a 400."
+        \ uploads in progress are safe. Rows are never changed. A real run deletes\
+        \ nothing in a store none of whose files the database references (refused:\
+        \ true), and nothing at all if the reference set cannot be loaded. Administrators\
+        \ only (403 otherwise); minAgeMinutes below 60 is a 400."
       operationId: sweepOrphanFiles
       parameters:
       - name: delete
@@ -1245,7 +1247,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/OrphanSweepResultDto"
         "400":
-          description: minAgeMinutes is below 60
+          description: minAgeMinutes is below 60 or above ten years
           content:
             '*/*':
               schema:

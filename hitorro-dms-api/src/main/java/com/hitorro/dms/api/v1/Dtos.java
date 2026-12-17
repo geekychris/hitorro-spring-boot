@@ -137,7 +137,8 @@ public final class Dtos {
 
     @Schema(description = "One file store of an orphan sweep")
     public record OrphanStoreDto(String store, long scanned, long orphanCount, long orphanBytes, long skippedTooNew,
-                                 long deletedCount, long deletedBytes, long failedCount) {
+                                 long deletedCount, long deletedBytes, long failedCount,
+                                 @Schema(description = "A real run deleted nothing here: the database references none of the store's files (wrong or empty database?)") boolean refused) {
     }
 
     @Schema(description = "Create an object")

@@ -8,7 +8,7 @@
     <parent>
         <groupId>com.hitorro</groupId>
         <artifactId>hitorro-spring-boot-parent</artifactId>
-        <version>4.8.0</version>
+        <version>4.9.0</version>
     </parent>
 
     <artifactId>hitorro-spring-boot-autoconfigure</artifactId>
