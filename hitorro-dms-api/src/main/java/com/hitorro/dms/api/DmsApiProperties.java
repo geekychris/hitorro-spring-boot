@@ -38,6 +38,13 @@ public class DmsApiProperties {
     /** OIDC sign-in (single sign-on); everything in it is off unless configured. */
     private final Oidc oidc = new Oidc();
 
+    /** Full-text and attribute search ({@code GET /api/v1/search}). */
+    private final Search search = new Search();
+
+    public Search getSearch() {
+        return search;
+    }
+
     public Oidc getOidc() {
         return oidc;
     }
@@ -64,6 +71,44 @@ public class DmsApiProperties {
 
     public void setDefaultPageSize(int defaultPageSize) {
         this.defaultPageSize = defaultPageSize;
+    }
+
+    /** {@code hitorro.dms.api.search.*}: the search index. */
+    public static class Search {
+        /**
+         * Directory of the Lucene index. Empty: the index is kept in memory and is empty after every restart (run
+         * {@code POST /api/v1/admin/search/reindex} or set {@link #autoBootstrap}). Set it in production; after the
+         * first start, or after an upgrade from a version without search, run the admin re-index once.
+         */
+        private java.nio.file.Path indexPath;
+        /** Most candidates the index proposes for one search (best first); the database then checks each against the caller's access. */
+        private int maxCandidates = 5000;
+        /** Build the index from the database in the background at start-up when it is empty. */
+        private boolean autoBootstrap = false;
+
+        public java.nio.file.Path getIndexPath() {
+            return indexPath;
+        }
+
+        public void setIndexPath(java.nio.file.Path indexPath) {
+            this.indexPath = indexPath;
+        }
+
+        public int getMaxCandidates() {
+            return maxCandidates;
+        }
+
+        public void setMaxCandidates(int maxCandidates) {
+            this.maxCandidates = maxCandidates;
+        }
+
+        public boolean isAutoBootstrap() {
+            return autoBootstrap;
+        }
+
+        public void setAutoBootstrap(boolean autoBootstrap) {
+            this.autoBootstrap = autoBootstrap;
+        }
     }
 
     /** {@code hitorro.dms.api.oidc.*}: how JWTs of the site's identity provider are verified and mapped to users. */

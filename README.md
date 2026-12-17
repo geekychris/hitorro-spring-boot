@@ -518,3 +518,25 @@ MySQL/MariaDB pool without an explicit level also gets READ COMMITTED. Pools con
 `spring.datasource.hikari.transaction-isolation` to keep another level.
 
 The MySQL Testcontainers test `DmsApiMysqlConcurrentBranchTest` (hitorro-dms-api) needs Docker and is skipped without it. Its concurrency test builds the DMS on a Hikari pool that only the post-processor configures, so it fails without this change. Run it locally with Docker before merging: `mvn -pl hitorro-dms-api -am test -Dtest=DmsApiMysqlConcurrentBranchTest`.
+
+### Search (HITORRO-102, 4.8.0)
+
+`GET /api/v1/search` (`searchObjects`) finds documents, folders and containers by the words in their title, name, note and the
+extracted text of their content (txt, html, docx and pdf; the PDF rendition when the content itself has no text). Filters
+(`type`, `folder` = a subtree, `owner`, `creator`, `createdFrom`/`createdTo`, `modifiedFrom`/`modifiedTo`, `label`, `mime`,
+`format`, `checkedOutBy`) combine with AND; `sort` is `relevance` (default), `modified` or `title`; paging is as for
+`listObjects`. Each hit is `{object, snippet, path, score}`: the snippet is HTML-escaped with `<mark>` around the match, `path`
+is the folder the object is filed in. The caller gets, and the `total` counts, only what they may browse.
+
+`POST /api/v1/admin/search/reindex` (`reindexSearch`, administrators) rebuilds the index from the database.
+
+```yaml
+hitorro.dms.api.search:
+  index-path: /var/lib/dms/search   # empty: in memory, empty after every restart
+  max-candidates: 5000              # best index hits the database then checks against the caller's access
+  auto-bootstrap: false             # build the index in the background at start-up when it is empty
+```
+
+Run the admin re-index once after turning search on or after setting an index path. The index is kept current after every
+commit (new versions, check-in, lock, labels, owner, patches, renditions, move, link, delete); a failure there never fails the
+mutation. Needs `hitorro-basedms` 4.8.0.

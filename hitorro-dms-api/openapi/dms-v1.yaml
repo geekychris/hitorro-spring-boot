@@ -1183,6 +1183,32 @@ paths:
                 $ref: "#/components/schemas/AssemblyRenditionStatusDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/admin/search/reindex:
+    post:
+      tags:
+      - search
+      summary: Rebuild the search index
+      description: "Reads every document, folder and container from the database and\
+        \ rebuilds the search index; searches keep answering from the old index until\
+        \ the new one is complete. Administrators only (403 otherwise). Run it once\
+        \ after enabling search or setting an index path, and to repair an index that\
+        \ missed changes."
+      operationId: reindexSearch
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReindexResultDto"
+        "403":
+          description: not an administrator
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReindexResultDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
   /api/v1/acls:
     get:
       tags:
@@ -1377,6 +1403,143 @@ paths:
                 $ref: "#/components/schemas/ChildDto"
         "401":
           description: "No credentials, or a token that is invalid, expired or revoked"
+  /api/v1/search:
+    get:
+      tags:
+      - search
+      summary: Search objects
+      description: "Full-text search over the title, name, note and the extracted\
+        \ text of the newest version's content (txt, html, docx and pdf; the PDF rendition\
+        \ when the content itself has no text), with filters. Every word must occur;\
+        \ \"a phrase in quotes\" must occur as adjacent words. Filters combine with\
+        \ AND. Only objects the caller may browse are returned or counted. Each hit\
+        \ has a snippet (HTML escaped, matches in <mark>) and the folder path. Dates\
+        \ are ISO-8601 instants (2026-12-01T00:00:00Z) or plain dates (2026-12-01;\
+        \ a to date is inclusive of that day, UTC)."
+      operationId: searchObjects
+      parameters:
+      - name: q
+        in: query
+        description: words to find; "quotes" for a phrase
+        required: false
+        schema:
+          type: string
+      - name: type
+        in: query
+        description: "document, folder or container"
+        required: false
+        schema:
+          type: string
+      - name: folder
+        in: query
+        description: "guid of a folder: only what is filed anywhere below it"
+        required: false
+        schema:
+          type: string
+      - name: owner
+        in: query
+        description: owner's user name
+        required: false
+        schema:
+          type: string
+      - name: creator
+        in: query
+        description: creator's user name
+        required: false
+        schema:
+          type: string
+      - name: createdFrom
+        in: query
+        description: created at or after
+        required: false
+        schema:
+          type: string
+      - name: createdTo
+        in: query
+        description: created at or before
+        required: false
+        schema:
+          type: string
+      - name: modifiedFrom
+        in: query
+        description: modified at or after
+        required: false
+        schema:
+          type: string
+      - name: modifiedTo
+        in: query
+        description: modified at or before
+        required: false
+        schema:
+          type: string
+      - name: label
+        in: query
+        description: "a label on the version, e.g. APPROVED or CURRENT"
+        required: false
+        schema:
+          type: string
+      - name: mime
+        in: query
+        description: "mime type of the content, e.g. application/pdf"
+        required: false
+        schema:
+          type: string
+      - name: format
+        in: query
+        description: "format of the content, e.g. pdf or docx"
+        required: false
+        schema:
+          type: string
+      - name: checkedOutBy
+        in: query
+        description: user who has it checked out
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: "relevance (default), modified (newest first) or title"
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        description: 0 based
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        description: at most 200
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SearchResultDto"
+        "400":
+          description: "A bad page, size, sort, type or date"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SearchResultDto"
+        "404":
+          description: folder is unknown or not visible to the caller
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SearchResultDto"
+        "401":
+          description: "No credentials, or a token that is invalid, expired or revoked"
+        "403":
+          description: "A valid identity that has no DMS account, or may not do this"
   /api/v1/objects/{guid}/structure:
     get:
       tags:
