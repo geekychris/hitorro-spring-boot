@@ -85,4 +85,21 @@ class OpenApiSpecTest {
         }
         assertTrue(y.contains("bearer"));
     }
+
+    @Test
+    void specDocumentsTheSearchEndpointAndItsSchemas() throws Exception {
+        String y = generated();
+        assertTrue(y.contains("/api/v1/search:"), "search path");
+        assertTrue(y.contains("operationId: searchObjects"));
+        assertTrue(y.contains("/api/v1/admin/search/reindex:"), "reindex path");
+        assertTrue(y.contains("operationId: reindexSearch"));
+        // springdoc leaves the component schemas out of the committed spec (dms-web supplies them): the responses name them
+        for (String schema : new String[]{"#/components/schemas/SearchResultDto", "#/components/schemas/ReindexResultDto"}) {
+            assertTrue(y.contains(schema), schema);
+        }
+        for (String param : new String[]{"name: q", "name: folder", "name: owner", "name: creator", "name: createdFrom", "name: createdTo",
+                "name: modifiedFrom", "name: modifiedTo", "name: label", "name: mime", "name: format", "name: checkedOutBy", "name: sort"}) {
+            assertTrue(y.contains(param), param);
+        }
+    }
 }

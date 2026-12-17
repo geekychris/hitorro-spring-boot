@@ -128,6 +128,12 @@ class OperationIdsTest {
     }
 
     @Test
+    void searchOperationsAreInTheSpecAndDeclared() throws Exception {
+        assertTrue(specIds().containsAll(List.of("searchObjects", "reindexSearch")), "spec: " + specIds());
+        assertTrue(declaredIds().containsAll(List.of("searchObjects", "reindexSearch")), "declared: " + declaredIds());
+    }
+
+    @Test
     void noGeneratedSuffix() throws Exception {
         for (String id : specIds()) {
             assertFalse(id.matches(".*_\\d+$"), "springdoc-numbered operationId: " + id);

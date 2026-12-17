@@ -96,6 +96,30 @@ public final class Dtos {
     public record PageDto<T>(List<T> items, int page, int size, long total) {
     }
 
+    @Schema(description = "One search hit: an object the caller may browse, and where the search matched it")
+    public record SearchHitDto(
+            @Schema(description = "The newest version of the object") ObjectDto object,
+            @Schema(description = "About 200 characters around the match; HTML safe: all text is escaped and the only markup is <mark> around the matched words. "
+                    + "Taken from the extracted text of the content (only when the caller may read it), else the title, name or note.", example = "the <mark>payment</mark> terms are net 30")
+            String snippet,
+            @Schema(description = "Folder path the object is filed in (a folder: its own path); null when it is not in a folder", example = "/Contracts/2026")
+            String path,
+            @Schema(description = "Relevance score; 0 unless sorted by relevance") double score) {
+    }
+
+    @Schema(description = "One page of search hits")
+    public record SearchResultDto(
+            List<SearchHitDto> items,
+            @Schema(description = "0 based") int page,
+            int size,
+            @Schema(description = "How many objects the caller may browse match; hidden matches are not counted") long total,
+            @Schema(description = "true when the index had more candidates than its cap, so total counts only the best ones") boolean truncated) {
+    }
+
+    @Schema(description = "Outcome of a search re-index")
+    public record ReindexResultDto(@Schema(description = "How many objects were indexed") int indexed) {
+    }
+
     @Schema(description = "Create an object")
     public record CreateObjectRequest(
             @Schema(description = "document or folder", example = "document", requiredMode = Schema.RequiredMode.REQUIRED) String type,
