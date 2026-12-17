@@ -93,6 +93,7 @@ class OpenApiSpecTest {
         assertTrue(y.contains("operationId: searchObjects"));
         assertTrue(y.contains("/api/v1/admin/search/reindex:"), "reindex path");
         assertTrue(y.contains("operationId: reindexSearch"));
+        assertTrue(y.contains("/api/v1/admin/files/orphan-sweep") && y.contains("operationId: sweepOrphanFiles"));
         // springdoc leaves the component schemas out of the committed spec (dms-web supplies them): the responses name them
         for (String schema : new String[]{"#/components/schemas/SearchResultDto", "#/components/schemas/ReindexResultDto"}) {
             assertTrue(y.contains(schema), schema);
