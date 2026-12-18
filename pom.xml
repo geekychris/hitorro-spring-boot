@@ -7,7 +7,7 @@
 
     <groupId>com.hitorro</groupId>
     <artifactId>hitorro-spring-boot-parent</artifactId>
-    <version>4.9.0</version>
+    <version>4.9.1</version>
     <packaging>pom</packaging>
 
     <name>Hitorro Spring Boot Integration</name>
@@ -26,8 +26,10 @@
         
         <!-- Hitorro version -->
         <hitorro.version>4.0.0</hitorro.version>
+        <!-- 4.0.1: startup script commands without a command line or HTTP response (HITORRO-108) -->
+        <hitorro-util.version>4.0.1</hitorro-util.version>
         <!-- basedms 3.1.0+ is the Hibernate 7 port, which Spring Boot 4 requires -->
-        <hitorro-basedms.version>4.9.0</hitorro-basedms.version>
+        <hitorro-basedms.version>4.9.1</hitorro-basedms.version>
         
         <!-- springdoc 3.1.x targets Spring Boot 4.1 -->
         <springdoc.version>3.1.1</springdoc.version>
@@ -434,7 +436,7 @@
             <dependency>
                 <groupId>com.hitorro</groupId>
                 <artifactId>hitorro-util</artifactId>
-                <version>${hitorro.version}</version>
+                <version>${hitorro-util.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.hitorro</groupId>

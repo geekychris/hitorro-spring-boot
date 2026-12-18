@@ -26,10 +26,13 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
+import java.io.File;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class HitorroEnvironmentPostProcessorTest {
 
@@ -55,5 +58,36 @@ class HitorroEnvironmentPostProcessorTest {
         environment.getPropertySources().addFirst(new MapPropertySource("app", Map.of(KEY, "false")));
         new HitorroEnvironmentPostProcessor().postProcessEnvironment(environment, new SpringApplication());
         assertEquals("false", environment.getProperty(KEY));
+    }
+
+    /**
+     * HITORRO-108: HiTorro reads its data directory (iso639.psv, ...) through EnvCore.getData(), which looks at
+     * HT_DATA and otherwise HT_HOME/data. The data lives under HT_BIN/data, so HT_DATA must follow ht_data.
+     */
+    @Test
+    void dataDirectoryFollowsHtBinForHitorrosOwnLookup() {
+        assumeTrue(System.getenv("HT_DATA") == null && System.getenv("ht_data") == null, "no HT_DATA in the environment");
+        Map<String, String> saved = new HashMap<>();
+        for (String k : new String[]{"HT_BIN", "HT_HOME", "HT_DATA", "ht_data"}) {
+            saved.put(k, System.getProperty(k));
+        }
+        try {
+            System.setProperty("HT_BIN", "/opt/hitorro-all");
+            System.setProperty("HT_HOME", "/home/dms/hthome");
+            System.clearProperty("HT_DATA");
+            System.clearProperty("ht_data");
+            new HitorroEnvironmentPostProcessor().postProcessEnvironment(new StandardEnvironment(), new SpringApplication());
+            assertEquals("/opt/hitorro-all/data", System.getProperty("ht_data"));
+            assertEquals(new File("/opt/hitorro-all/data"), com.hitorro.util.core.EnvCore.getData(),
+                    "not HT_HOME/data, where iso639.psv is not");
+        } finally {
+            saved.forEach((k, v) -> {
+                if (v == null) {
+                    System.clearProperty(k);
+                } else {
+                    System.setProperty(k, v);
+                }
+            });
+        }
     }
 }

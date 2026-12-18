@@ -190,6 +190,7 @@ public class HitorroEnvironmentPostProcessor implements EnvironmentPostProcessor
         
         if (htData != null) {
             logger.debug("ht_data already set via system property: {}", htData);
+            alignHtDataProperty(htData);
             return;
         }
         
@@ -198,6 +199,7 @@ public class HitorroEnvironmentPostProcessor implements EnvironmentPostProcessor
         if (htData != null) {
             System.setProperty("ht_data", htData);
             logger.info("ht_data set from environment variable: {}", htData);
+            alignHtDataProperty(htData);
             return;
         }
         
@@ -207,9 +209,22 @@ public class HitorroEnvironmentPostProcessor implements EnvironmentPostProcessor
             htData = htBin + "/data";
             System.setProperty("ht_data", htData);
             logger.info("ht_data derived from HT_BIN: {}", htData);
+            alignHtDataProperty(htData);
             return;
         }
         
         logger.warn("ht_data not configured (derived value unavailable, HT_BIN not set)");
+    }
+
+    /**
+     * HiTorro's own lookup ({@code EnvCore.getData()}, behind {@code ${ht_data}} defaults such as
+     * {@code i18n.langs = ${ht_data}/iso639.psv}) reads {@code HT_DATA}, not {@code ht_data}, and falls back
+     * to {@code HT_HOME/data}, where the reference data is not: startup then logged
+     * "Unable to read file HT_HOME/data/iso639.psv" (HITORRO-108). Keep the two in step.
+     */
+    private void alignHtDataProperty(String htData) {
+        if (System.getProperty("HT_DATA") == null) {
+            System.setProperty("HT_DATA", htData);
+        }
     }
 }
