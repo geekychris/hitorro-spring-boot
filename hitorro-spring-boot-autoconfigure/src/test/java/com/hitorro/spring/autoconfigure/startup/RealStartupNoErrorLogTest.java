@@ -28,6 +28,16 @@ class RealStartupNoErrorLogTest {
     /** same commands as hitorro-all data/initdb/commandscripts/basicservice.scr */
     private static final String STARTUP_SCRIPT = "env.uptime;\n";
 
+    /**
+     * The real hitorro-all basicservice.scr when a checkout is next to this repository (or -Dhitorro.all.dir is
+     * set), so a re-added bad command such as env.time is caught; otherwise the same commands inline.
+     */
+    private static String startupScript() throws Exception {
+        String dir = System.getProperty("hitorro.all.dir", "../../../hitorro-all");
+        Path real = Path.of(dir).resolve("data/initdb/commandscripts/basicservice.scr");
+        return Files.exists(real) ? Files.readString(real) : STARTUP_SCRIPT;
+    }
+
     static class Log4jCapture extends AppenderSkeleton {
         final List<String> errors = new CopyOnWriteArrayList<>();
         final List<String> all = new CopyOnWriteArrayList<>();
@@ -55,7 +65,7 @@ class RealStartupNoErrorLogTest {
         Path home = Files.createTempDirectory("hitorro-startup");
         Path script = home.resolve("data/initdb/commandscripts/basicservice.scr");
         Files.createDirectories(script.getParent());
-        Files.writeString(script, STARTUP_SCRIPT);
+        Files.writeString(script, startupScript());
 
         Files.createDirectories(home.resolve("config"));
         Files.createDirectories(home.resolve("logs"));
