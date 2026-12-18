@@ -551,3 +551,18 @@ unless `delete=true`**. Files younger than `minAgeMinutes` are never touched; th
 smaller value is a 400. A real run deletes nothing in a store none of whose files the database references (`refused:
 true` for that store: a wrong or empty database looks like that), and nothing at all if the references cannot be loaded.
 See basedms `docs/file-deletion-and-orphan-sweep.md`.
+
+### Start-up without errors (HITORRO-108, 4.9.1 on hitorro-util 4.0.1 and basedms 4.9.1)
+
+A HiTorro Spring Boot app now starts with no ERROR lines and no stack traces:
+
+- hitorro-util 4.0.1: `env.uptime` (run by hitorro-all's `basicservice.scr`) uses the JVM start time when there is
+  no command line, and a failing command with no HTTP response is reported instead of failing with an NPE.
+  `POST /api/commands/execute` therefore answers `success:false` for a command that throws (it said `success:true`).
+- `HT_DATA` follows `ht_data` (by default `HT_BIN/data`), so HiTorro's reference data such as `iso639.psv` is read
+  from `HT_BIN/data`, not `HT_HOME/data`.
+- The starter brings `hitorro-util` 4.0.1; an application that also pulls HiTorro libraries in directly should
+  check `mvn dependency:tree -Dincludes=com.hitorro:hitorro-util` shows 4.0.1 (Maven's nearest-wins).
+- `RealStartupNoErrorLogTest` runs the real start-up (`ServiceContextManager`, `BasicService` and its start-up
+  script; hitorro-all's `basicservice.scr` when a checkout is found, `-Dhitorro.all.dir=...`) and fails on any
+  ERROR line in log4j 1.x or logback, on an exception printed to stderr, and on an unknown script command.

@@ -11,6 +11,10 @@ import org.apache.log4j.spi.LoggingEvent;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -22,20 +26,35 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * HITORRO-108: runs the real startup (ServiceContextManager, the BasicService startup script with the same
  * commands as hitorro-all's basicservice.scr) and fails on any ERROR line. HiTorro logs through log4j 1.x
- * (reload4j) so that is captured in addition to logback.
+ * (reload4j) so that is captured in addition to logback, and so is stderr (printStackTrace) — the startup NPE
+ * reached the log only as a bare stack trace there.
  */
 class RealStartupNoErrorLogTest {
     /** same commands as hitorro-all data/initdb/commandscripts/basicservice.scr */
     private static final String STARTUP_SCRIPT = "env.uptime;\n";
 
+    private static final String SCRIPT = "data/initdb/commandscripts/basicservice.scr";
+
     /**
-     * The real hitorro-all basicservice.scr when a checkout is next to this repository (or -Dhitorro.all.dir is
-     * set), so a re-added bad command such as env.time is caught; otherwise the same commands inline.
+     * The real hitorro-all basicservice.scr when one can be found (-Dhitorro.all.dir, a hitorro-all checkout
+     * next to this repository, or this repository checked out inside hitorro-all), so a re-added bad command
+     * such as env.time is caught; otherwise the same commands inline.
      */
     private static String startupScript() throws Exception {
-        String dir = System.getProperty("hitorro.all.dir", "../../../hitorro-all");
-        Path real = Path.of(dir).resolve("data/initdb/commandscripts/basicservice.scr");
-        return Files.exists(real) ? Files.readString(real) : STARTUP_SCRIPT;
+        List<String> candidates = new ArrayList<>();
+        if (System.getProperty("hitorro.all.dir") != null) {
+            candidates.add(System.getProperty("hitorro.all.dir"));
+        }
+        // the test runs in hitorro-spring-boot/hitorro-spring-boot-autoconfigure
+        candidates.add("../../hitorro-all");
+        candidates.add("../..");
+        for (String dir : candidates) {
+            Path real = Path.of(dir).resolve(SCRIPT);
+            if (Files.exists(real)) {
+                return Files.readString(real);
+            }
+        }
+        return STARTUP_SCRIPT;
     }
 
     static class Log4jCapture extends AppenderSkeleton {
@@ -46,6 +65,9 @@ class RealStartupNoErrorLogTest {
         protected void append(LoggingEvent e) {
             all.add(String.valueOf(e.getRenderedMessage()));
             if (e.getLevel().isGreaterOrEqual(org.apache.log4j.Level.ERROR)) {
+                errors.add("log4j " + e.getLoggerName() + ": " + e.getRenderedMessage());
+            } else if (String.valueOf(e.getRenderedMessage()).startsWith("Unknown command:")) {
+                // a startup script command that does not exist (basicservice.scr's env.time)
                 errors.add("log4j " + e.getLoggerName() + ": " + e.getRenderedMessage());
             }
         }
@@ -85,6 +107,11 @@ class RealStartupNoErrorLogTest {
         com.hitorro.util.core.Log.util.getName();
         Log4jCapture log4j = new Log4jCapture();
         org.apache.log4j.Logger.getRootLogger().addAppender(log4j);
+        // a stack trace printed straight to stderr (printStackTrace) is how the startup NPE reached the log
+        // before HITORRO-108, without any ERROR line: capture stderr too and fail on an exception in it
+        PrintStream oldErr = System.err;
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(new TeeStream(oldErr, stderr), true, StandardCharsets.UTF_8));
         try {
             HitorroProperties props = new HitorroProperties();
             props.setHtHome(home.toString());
@@ -97,18 +124,52 @@ class RealStartupNoErrorLogTest {
             mgr.afterPropertiesSet();
             mgr.destroy();
 
+            System.err.flush();
             List<String> errors = new ArrayList<>(log4j.errors);
+            stderr.toString(StandardCharsets.UTF_8).lines()
+                    .filter(l -> l.matches("^(Caused by: )?[\\w.$]+(Exception|Error)(: .*)?$"))
+                    .forEach(l -> errors.add("stderr: " + l));
             logback.list.stream().filter(e -> e.getLevel().isGreaterOrEqual(Level.ERROR))
                     .forEach(e -> errors.add("logback " + e.getLoggerName() + ": " + e.getFormattedMessage()
                             + (e.getThrowableProxy() != null ? " [" + e.getThrowableProxy().getClassName() + "]" : "")));
+            assertThat(errors).as("ERROR-level log lines during real startup").isEmpty();
             // the script's env.uptime must have produced its rows (it threw before the fix)
             assertThat(log4j.all).as("env.uptime output in the startup script log").anyMatch(m -> m.contains("Delta"));
-            assertThat(errors).as("ERROR-level log lines during real startup").isEmpty();
         } finally {
+            System.setErr(oldErr);
             restore("HT_BIN", oldBin);
             restore("HT_HOME", oldHome);
             root.detachAppender(logback);
             org.apache.log4j.Logger.getRootLogger().removeAppender(log4j);
+        }
+    }
+
+    /** Writes to the real stream and a capture. */
+    static class TeeStream extends OutputStream {
+        private final OutputStream a;
+        private final OutputStream b;
+
+        TeeStream(OutputStream a, OutputStream b) {
+            this.a = a;
+            this.b = b;
+        }
+
+        @Override
+        public void write(int c) throws java.io.IOException {
+            a.write(c);
+            b.write(c);
+        }
+
+        @Override
+        public void write(byte[] buf, int off, int len) throws java.io.IOException {
+            a.write(buf, off, len);
+            b.write(buf, off, len);
+        }
+
+        @Override
+        public void flush() throws java.io.IOException {
+            a.flush();
+            b.flush();
         }
     }
 

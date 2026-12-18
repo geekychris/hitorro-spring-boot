@@ -379,11 +379,22 @@ class Jackson2RestGoldenTest {
                 golden.put(line.substring(0, eq), line.substring(eq + 1));
             }
         }
+        golden.putAll(INTENDED_CHANGES);
         for (Map.Entry<String, String> e : golden.entrySet()) {
             assertEquals(normalizeNpe(e.getValue()), normalizeNpe(out.get(e.getKey())), e.getKey());
         }
         assertEquals(golden.keySet(), out.keySet());
     }
+
+    /**
+     * Responses that differ from the 3.1.0 recording on purpose (a behaviour fix, not a JSON-format change).
+     * HITORRO-108 (hitorro-util 4.0.1): a command that throws used to hit an NPE in FunctionCommand.writeJsonError
+     * (no HTTP response behind /api/commands/execute), which CommandRegistry swallowed, so the endpoint said
+     * {@code success:true}. It now reports the failure.
+     */
+    private static final Map<String, String> INTENDED_CHANGES = Map.of(
+            "commands.exec.fail",
+            "200 application/json {\"success\":false,\"result\":{\"Error\":\"Command golden.fail failed: golden failure\"},\"error\":null,\"executionTimeMs\":<ms>}");
 
     // A helpful NullPointerException names the null variable ("text") only when the
     // class that threw it was compiled with debug info; otherwise it says
