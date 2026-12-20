@@ -26,6 +26,8 @@
         
         <!-- Hitorro version -->
         <hitorro.version>4.0.0</hitorro.version>
+        <!-- 4.0.1: startup commands with no command line / HTTP response (HITORRO-108); only util was released at 4.0.1 -->
+        <hitorro-util.version>4.0.1</hitorro-util.version>
         <!-- basedms 3.1.0+ is the Hibernate 7 port, which Spring Boot 4 requires -->
         <hitorro-basedms.version>4.9.0</hitorro-basedms.version>
         
@@ -434,7 +436,7 @@
             <dependency>
                 <groupId>com.hitorro</groupId>
                 <artifactId>hitorro-util</artifactId>
-                <version>${hitorro.version}</version>
+                <version>${hitorro-util.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.hitorro</groupId>
